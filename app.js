@@ -8,6 +8,10 @@
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbx580dyPfzslsut-QGtLrRHCt0Hdv9AscR3OfZF0ZTKYKfKETTKF9DAI7e6wXyhEvYlBw/exec';
 const LIFF_ID = '2004478373-aQPYZEpt';
 
+// รูปแบบเปิดกล่องเริ่มต้นของทุกคน: 'box' = กล่องปริศนา | 'wheel' = วงล้อ (สลับแก้คำนี้แล้วอัปโหลดไฟล์นี้ไฟล์เดียว)
+// ทดสอบก่อนปล่อยจริง: ต่อท้ายลิงก์ ?skin=box หรือ ?skin=wheel จะบังคับเฉพาะลิงก์นั้น
+const DEFAULT_SKIN = 'box';
+
 // milestone → ชื่อคูปอง — ลำดับนี้คือลำดับที่ stock queue จะเปิดก่อน-หลัง
 const LB_CONFIG = [
   { milestone: 7,  name: 'กล่อง 7 วัน',  tier: 'silver' },
@@ -184,7 +188,7 @@ let manualRetryCount = 0; // จำนวนครั้งที่ผู้ใ
 // ============================================================
 //  UI helpers
 // ============================================================
-function setState(s) { revealCard.dataset.state = s; }
+function setState(s) { revealCard.dataset.state = s; if (s === 'idle' || s === 'empty' || s === 'loading') mboxReset(); }
 
 // เดิมใช้ไฮไลต์แถบขั้นตอน (หมุน/เฉลย) — เอาแถบออกแล้วเพราะเห็นผลตอนวงล้อหยุดอยู่แล้ว
 // เก็บฟังก์ชันไว้เป็นจุดเรียกเปล่าๆ กันโค้ดจุดอื่นที่ยังเรียก setPhase(...) พัง
@@ -260,6 +264,7 @@ function couponSummary(milestone) {
 
 function updateStockCount() {
   stockCount.textContent = stock.length;
+  const mc = document.getElementById('mbCount'); if (mc) mc.textContent = stock.length;
 }
 
 // วาดหน้า idle / empty ตาม stock (ไม่แตะปุ่ม)
@@ -288,6 +293,7 @@ const HELPER_META = {
   floor: { name: 'SAFE+',   short: 'SAFE+',   desc: 'รอบนี้จะไม่ได้ส่วนลดต่ำสุดของกล่องแน่นอน' },
   up:    { name: 'UPGRADE', short: 'UPGRADE', desc: 'ลุ้นด้วยรางวัลของกล่องระดับถัดไป' },
   two:   { name: 'TWIN',    short: 'TWIN',    desc: 'หมุน 2 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
+  triple:{ name: 'TRIPLE',  short: 'TRIPLE',  desc: 'หมุน 3 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
   magnet:{ name: 'MAGNET',  short: 'MAGNET',  desc: 'ดึงโอกาสไปที่ส่วนลดสูงสุดของกล่อง' },
   vip:   { name: 'LEGEND TOUCH', short: 'LEGEND', desc: 'ลุ้นด้วยสิทธิ์ระดับ Legend 1 รอบ' }
 };
@@ -346,6 +352,9 @@ function setHelperHint(res, fromMilestone) {
     const p = String(res.draws).split(',').map(Number);
     if (p.length === 2 && p[0] !== p[1]) pendingHint = `TWIN ได้ ${p[0]} กับ ${p[1]} บาท เลือก ${amt} บาท`;
     else if (p.length === 2) pendingHint = `TWIN ได้ ${amt} บาททั้งสองครั้ง เลือก ${amt} บาท`;
+  } else if (res.helper_used === 'triple' && res.draws) {
+    const p = String(res.draws).split(',').map(Number);
+    if (p.length === 3) pendingHint = `TRIPLE ได้ ${p.join(' กับ ')} บาท เลือก ${amt} บาท`;
   } else if (res.helper_used === 'up') {
     const n = NEXT_BOX[fromMilestone];
     if (n) pendingHint = `UPGRADE ลุ้นด้วยรางวัลของกล่อง ${n} วัน`;
@@ -906,6 +915,70 @@ function presentTicket(milestone, amount, celebrate = true) {
   }
 }
 
+// ============================================================
+//  รูปแบบเปิดกล่อง: 'wheel' (วงล้อ) หรือ 'box' (กล่องปริศนา)
+//  ตั้งที่ค่า DEFAULT_SKIN บนสุดของไฟล์นี้  ·  ทดสอบเร็ว: ต่อท้ายลิงก์ ?skin=box
+//  ผลรางวัลถูกสุ่มที่ backend เหมือนเดิมทุกกรณี — รูปแบบนี้เปลี่ยนแค่ภาพเคลื่อนไหว
+// ============================================================
+let SKIN = 'wheel';
+let pendingSkin = null;
+const SKIN_FORCED = (() => { try { return new URLSearchParams(location.search).get('skin'); } catch (e) { return null; } })();
+const mbEl = () => document.getElementById('mbox');
+function mboxFit() {
+  const inn = document.getElementById('mboxIn');
+  if (!inn || !board.clientWidth) return;
+  inn.style.setProperty('--s', Math.max(0.7, Math.min(1.5, board.clientWidth / 330)).toFixed(3));
+}
+function applySkin(s) {
+  s = (s === 'box') ? 'box' : 'wheel';
+  const st = revealCard.dataset.state;
+  if (st === 'play' || st === 'result') { pendingSkin = s; return; }
+  SKIN = s; pendingSkin = null;
+  revealCard.dataset.skin = s;
+  mboxFit();
+}
+function mboxReset() {
+  if (pendingSkin) applySkin(pendingSkin);
+  const m = mbEl(); if (!m) return;
+  m.className = 'mbox';
+  const mcs = document.getElementById('mbCoupons'); if (mcs) mcs.classList.remove('three');
+  m.querySelectorAll('.mb-c').forEach(c => { c.className = c.className.replace(/\b(show|win|lose|merge)\b/g, '').replace(/\s+/g, ' ').trim(); });
+  mboxFit();
+}
+// กล่องสั่นระหว่างรอผลจริงจาก backend: สั่นเบาก่อน แล้วสั่นแรงเมื่อได้ผลแล้ว (ผู้เล่นไม่รู้ผลล่วงหน้า)
+async function boxShake(apiPromise) {
+  const m = mbEl(); m.className = 'mbox s-shake1';
+  const [result] = await Promise.all([apiPromise, wait(REDUCED_MOTION ? 300 : 1100)]);
+  if (!result || !result.success) return result;
+  m.className = 'mbox s-shake2';
+  await wait(REDUCED_MOTION ? 250 : 850);
+  return result;
+}
+// เปิดกล่อง: ฝากระเด็น ตัวกล่องหายพร้อมกัน แล้วเฉลยเป็นคูปอง (ตั๋วเดิม) — TWIN โชว์คูปอง 2 ใบก่อนเลือกใบที่ดีกว่า
+async function boxOpen(result, amount) {
+  const m = mbEl(); m.className = 'mbox s-open';
+  spawnConfetti(Number(amount) >= JACKPOT_AMOUNT ? 30 : 18);
+  await wait(REDUCED_MOTION ? 200 : 900);
+  const multi = result && (result.helper_used === 'two' || result.helper_used === 'triple') && result.draws;
+  const draws = multi ? String(result.draws).split(',').map(Number) : null;
+  const need = result && result.helper_used === 'triple' ? 3 : 2;
+  if (!draws || draws.length !== need || draws.some(isNaN)) return;
+  const c = Array.from(m.querySelectorAll('.mb-c')).slice(0, need);
+  document.getElementById('mbCoupons').classList.toggle('three', need === 3);
+  c.forEach((el, i) => { el.querySelector('strong').textContent = draws[i]; el.classList.add('show'); });
+  await wait(REDUCED_MOTION ? 400 : (need === 3 ? 1700 : 1400));
+  // ใบที่ดีที่สุดมาอยู่ด้านหน้า | ใบที่เท่ากับใบที่ดีที่สุดรวมเข้าด้วยกัน | ใบที่ต่ำกว่าจางลงและถอยไปด้านหลัง
+  const best = Math.max(...draws), wi = draws.indexOf(best);
+  c.forEach((el, i) => {
+    if (i === wi) el.classList.add('win');
+    else el.classList.add(draws[i] === best ? 'merge' : 'lose');
+  });
+  await wait(REDUCED_MOTION ? 300 : 900);
+}
+if (window.ResizeObserver) new ResizeObserver(mboxFit).observe(board);
+window.addEventListener('resize', mboxFit);
+applySkin(SKIN_FORCED || DEFAULT_SKIN);
+
 // เล่น 1 รอบเต็ม: สับเลขล่อ → ยิง backend จริงทันที (กดเริ่มครั้งเดียวจบ) → หมุนวนรอผล → ชะลอไปหยุดที่ผลจริง → เฉลย
 async function playRound(milestone, requestOpen, spinText, respinToken) {
   setState('play');
@@ -921,10 +994,11 @@ async function playRound(milestone, requestOpen, spinText, respinToken) {
   // ยิงคำขอเปิดคูปองจริงทันทีที่เริ่มรอบ (ผู้เล่นกดเริ่มไปแล้วครั้งเดียว ถือว่าคอมมิทแล้ว)
   const apiPromise = requestOpen();
 
-  const result = await spinWhileWaiting(apiPromise);
+  const result = SKIN === 'box' ? await boxShake(apiPromise) : await spinWhileWaiting(apiPromise);
 
   if (!result || !result.success) {
     stopContinuousSpin();
+    mboxReset();
     return { success: false, result };
   }
 
@@ -934,9 +1008,9 @@ async function playRound(milestone, requestOpen, spinText, respinToken) {
     ? callGAS('respinInfo', { token: respinToken }, 8000).catch(() => null)
     : null;
   setPhase(2);
-  await landOnAmount(amount);
+  if (SKIN === 'box') await boxOpen(result, amount); else await landOnAmount(amount);
 
-  await wait(500); // ให้วงล้อนิ่งสนิทและเห็นช่องที่หยุดสักครู่ แล้วขึ้นตั๋วเลย (ตัดแฟลชหน้าจอออกแล้ว)
+  await wait(SKIN === 'box' ? 0 : 500); // ให้วงล้อนิ่งสนิทและเห็นช่องที่หยุดสักครู่ แล้วขึ้นตั๋วเลย (ตัดแฟลชหน้าจอออกแล้ว)
 
   const offer = respinPre ? await withTimeout(respinPre, 1500, null) : null;   // ปกติตอบแล้วก่อนถึงตรงนี้ ไม่เสียเวลา
 
