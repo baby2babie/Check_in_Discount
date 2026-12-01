@@ -10,7 +10,7 @@ const LIFF_ID = '2004478373-aQPYZEpt';
 
 // รูปแบบเปิดกล่องเริ่มต้นของทุกคน: 'box' = กล่องปริศนา | 'wheel' = วงล้อ (สลับแก้คำนี้แล้วอัปโหลดไฟล์นี้ไฟล์เดียว)
 // ทดสอบก่อนปล่อยจริง: ต่อท้ายลิงก์ ?skin=box หรือ ?skin=wheel จะบังคับเฉพาะลิงก์นั้น
-const DEFAULT_SKIN = 'box';
+const DEFAULT_SKIN = 'wheel';
 
 // milestone → ชื่อคูปอง — ลำดับนี้คือลำดับที่ stock queue จะเปิดก่อน-หลัง
 const LB_CONFIG = [
@@ -175,6 +175,7 @@ const helperSheet = document.getElementById('helperSheet');
 const bgm         = document.getElementById('bgm');
 const btnMusic    = document.getElementById('btn-music');
 const wheelCanvas  = document.getElementById('wheelCanvas');
+const wheelPointerEl = document.querySelector('.wheel-pointer');
 const wheelCtx     = wheelCanvas.getContext('2d');
 
 // stock = milestone keys (string) ที่มีคูปองเปิดได้จริงตอนนี้ เรียงตามลำดับที่จะเปิด
@@ -188,7 +189,7 @@ let manualRetryCount = 0; // จำนวนครั้งที่ผู้ใ
 // ============================================================
 //  UI helpers
 // ============================================================
-function setState(s) { revealCard.dataset.state = s; if (s === 'idle' || s === 'empty' || s === 'loading') mboxReset(); }
+function setState(s) { revealCard.dataset.state = s; if (s !== 'play' && wheelPointerEl) wheelPointerEl.style.transform = ''; if (s === 'idle' || s === 'empty' || s === 'loading') mboxReset(); }
 
 // เดิมใช้ไฮไลต์แถบขั้นตอน (หมุน/เฉลย) — เอาแถบออกแล้วเพราะเห็นผลตอนวงล้อหยุดอยู่แล้ว
 // เก็บฟังก์ชันไว้เป็นจุดเรียกเปล่าๆ กันโค้ดจุดอื่นที่ยังเรียก setPhase(...) พัง
@@ -743,8 +744,22 @@ function drawWheel(highlightIdx) {
     ctx.restore();
   }
 
+  // ประกายบนช่องรางวัลสูงสุด (เฉพาะตอนนิ่ง) — ชวนให้อยากลุ้นช่องทอง
+  if (!REDUCED_MOTION && goldIdx >= 0 && revealCard.dataset.state !== 'play') {
+    const ga = wheelRotation + goldIdx * slice + slice / 2, gr = r * 0.5;
+    const gx = center + Math.cos(ga) * gr, gy = center + Math.sin(ga) * gr;
+    const gOn = Math.floor(performance.now() / 420) % 2 === 0, gs = wheelSize * (gOn ? 0.034 : 0.018);
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.fillStyle = '#FFFBE6'; ctx.shadowColor = '#FFFFFF'; ctx.shadowBlur = 8;
+    ctx.beginPath();
+    for (let q = 0; q < 8; q++) { const rr = (q % 2) ? gs * 0.28 : gs, qa = q * Math.PI / 4; ctx.lineTo(Math.cos(qa) * rr, Math.sin(qa) * rr); }
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
   // หลอดไฟบนกรอบ — สลับติด/ดับทุก ~0.4 วินาที (ปิดเมื่อผู้ใช้ตั้งค่าลดแอนิเมชัน)
-  const phase = REDUCED_MOTION ? 0 : Math.floor(performance.now() / 420) % 2;
+  const phase = REDUCED_MOTION ? 0 : Math.floor(performance.now() / (revealCard.dataset.state === 'play' ? 180 : 420)) % 2;
   const rb = R - rimW / 2;
   for (let i = 0; i < RIM_BULBS; i++) {
     const ang = (i / RIM_BULBS) * Math.PI * 2 - Math.PI / 2;
@@ -777,6 +792,42 @@ function drawWheel(highlightIdx) {
     }
   }
   ctx.shadowBlur = 0;
+  updatePointer();
+}
+
+// ลูกศรชี้สะดุ้งตามหมุดทุกช่องที่ผ่าน + เสียงติ๊กเบาๆ (เฉพาะตอนเปิดเสียงไว้ และไม่เกินราว 11 ครั้ง/วินาที)
+let lastPtrIdx = -1, lastTickAt = 0, tickAudio = null;
+function ensureTickAudio() {
+  try {
+    if (!tickAudio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) tickAudio = new AC(); }
+    if (tickAudio && tickAudio.state === 'suspended') tickAudio.resume();
+  } catch (e) {}
+}
+document.addEventListener('pointerdown', ensureTickAudio, { passive: true });
+function tickSound() {
+  if (!tickAudio || !musicOn || tickAudio.state !== 'running') return;
+  try {
+    const t = tickAudio.currentTime, o = tickAudio.createOscillator(), g = tickAudio.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.03);
+    g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    o.connect(g); g.connect(tickAudio.destination);
+    o.start(t); o.stop(t + 0.05);
+  } catch (e) {}
+}
+function updatePointer() {
+  if (!wheelPointerEl) return;
+  if (REDUCED_MOTION || revealCard.dataset.state !== 'play' || !wheelValues.length) {
+    if (wheelPointerEl.style.transform) wheelPointerEl.style.transform = '';
+    return;
+  }
+  const n = wheelValues.length, slice = Math.PI * 2 / n;
+  const norm = (((-Math.PI / 2 - wheelRotation) % (Math.PI * 2)) + Math.PI * 4) % (Math.PI * 2);
+  const pos = norm / slice, idx = Math.floor(pos), f = pos - idx;
+  const now = performance.now();
+  if (idx !== lastPtrIdx) { lastPtrIdx = idx; if (now - lastTickAt > 90) { lastTickAt = now; tickSound(); } }
+  const k = f > 0.65 ? (f - 0.65) / 0.35 : 0;          // หมุดดันปลายลูกศร แล้วดีดกลับ
+  wheelPointerEl.style.transform = 'translateX(-50%) rotate(' + (-16 * k * k).toFixed(2) + 'deg)';
 }
 
 // ให้หลอดไฟกระพริบตอนวงล้ออยู่นิ่ง (ตอนหมุน/ชะลอ มีการวาดทุกเฟรมอยู่แล้ว)
@@ -1603,26 +1654,27 @@ function renderHistory(history) {
 
     const rows = h.items.map(it => {
       const meta = getTierMeta(it.tier);
-      const amountHtml = it.opened
-        ? `<span class="h-amount">฿${Number(it.amount).toLocaleString()}</span>`
-        : `<span class="h-amount is-muted">ไม่ใช้สิทธิ์</span>`;
+      const st = !it.opened ? 'skip' : (h.applied ? 'done' : 'wait');
+      const tab = st === 'wait' ? 'รอหักบิล'
+                : st === 'done' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>หักบิลแล้ว'
+                : 'ไม่ใช้สิทธิ์';
+      const main = it.opened
+        ? `<span class="cp-amt"><small>ส่วนลด</small>฿${Number(it.amount).toLocaleString()}</span>
+           <span class="cp-sub">หักจากบิลค่าเช่า</span>`
+        : `<span class="cp-amt is-muted">ไม่ได้ใช้สิทธิ์</span>
+           <span class="cp-sub">กล่องนี้หมดอายุไปแล้ว</span>`;
       return `
-        <li class="h-row">
-          <span class="h-tier" style="--tier-color:${meta.color}">
-            <i class="h-dot"></i>
-            <span class="h-text">
-              <span class="h-name">${esc(meta.name)}</span>
-              ${meta.reason ? `<span class="h-reason">${esc(meta.reason)}</span>` : ''}
-            </span>
+        <li class="cp cp-${st}" style="--tier-color:${meta.color}">
+          <span class="cp-logo"><img src="assets/logo.png" alt="" loading="lazy"></span>
+          <span class="cp-body">
+            <span class="cp-name">${esc(meta.name)}</span>
+            ${main}
           </span>
-          ${amountHtml}
+          <span class="cp-tab">${tab}</span>
         </li>`;
     }).join('');
 
-    // เดือนที่ไม่ได้ใช้สิทธิ์เลยและยังไม่ตัดบิล ไม่มีส่วนลดรอหัก จึงไม่โชว์ "รอหักบิล"
-    const statusHtml = (h.applied || hasOpened)
-      ? `<span class="h-status ${h.applied ? 'applied' : ''}">${h.applied ? 'หักบิลแล้ว' : 'รอหักบิล'}</span>`
-      : '';
+    const statusHtml = '';
 
     const totalHtml = hasOpened
       ? `<div class="h-total">
