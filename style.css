@@ -973,3 +973,35 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 
 /* พื้นหลังรายการประวัติ: เบจอุ่นเข้มกว่าคูปอง ให้การ์ดขาวลอยเด่นขึ้น */
 .history-body:has(.cp){ background:#EADFD3; }
+
+/* ตารางระดับสมาชิก (พับได้ในส่วนระดับของหน้าข้อมูลห้อง) */
+.pf-tiers{ margin-top:8px; border-top:1px dashed var(--line); padding-top:8px; }
+.pf-tiers summary{ cursor:pointer; list-style:none; font-size:13px; font-weight:500; color:var(--tier-ink,var(--ink)); display:flex; align-items:center; justify-content:space-between; min-height:32px; }
+.pf-tiers summary::-webkit-details-marker{ display:none; }
+.pf-tiers summary::after{ content:""; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(45deg) translateY(-2px); transition:transform .2s; }
+.pf-tiers[open] summary::after{ transform:rotate(-135deg) translateY(-2px); }
+.pf-tiers ul{ list-style:none; margin:6px 0 0; padding:0; }
+.pf-tiers li{ display:grid; grid-template-columns:28px 1fr auto; align-items:center; gap:8px; padding:7px 8px; border-radius:8px; font-size:13px; }
+.pf-tiers li.on{ background:var(--tier-soft,#f3f3f3); font-weight:600; }
+.pt-e{ font-size:17px; text-align:center; }
+.pt-n em{ font-style:normal; font-size:11px; font-weight:500; margin-left:8px; padding:1px 8px; border-radius:99px; background:var(--tier); color:#fff; }
+.pt-y{ color:var(--ink-2); font-size:12px; white-space:nowrap; }
+.pf-tiers p{ margin:6px 0 0; font-size:11px; color:var(--ink-2); }
+
+/* ลูกศรชี้ลงท้ายหน้าประวัติ: เลื่อนขึ้นลงช้าๆ (1.8 วินาที/รอบ) จางหายเมื่อเริ่มเลื่อน */
+.history-panel{ position:relative; }
+.scroll-hint{
+  position:absolute; left:0; right:0; bottom:0; height:84px; pointer-events:none;
+  padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  display:flex; align-items:flex-end; justify-content:center;
+  background:linear-gradient(to bottom, rgba(234,223,211,0), rgba(234,223,211,.92) 70%);
+  opacity:0; transition:opacity .35s ease;
+}
+.scroll-hint.show{ opacity:1; }
+.scroll-hint::before{
+  content:""; width:12px; height:12px; margin-bottom:6px;
+  border-right:2px solid var(--ink-2); border-bottom:2px solid var(--ink-2);
+  transform:rotate(45deg); animation:hintBob 1.8s ease-in-out infinite;
+}
+@keyframes hintBob{ 0%,100%{ transform:translateY(-4px) rotate(45deg); opacity:.55; } 50%{ transform:translateY(4px) rotate(45deg); opacity:1; } }
+@media (prefers-reduced-motion:reduce){ .scroll-hint::before{ animation:none; } }

@@ -1364,6 +1364,20 @@ function getTierMeta(tierRaw) {
   return { name: 'ไม่ทราบ', reason: '', color: '#8B929C' };
 }
 
+// ลูกศรชี้ลงบอกว่ามีรายการให้เลื่อนต่อ: โผล่เฉพาะเมื่อเนื้อหายาวเกินจอ และจางหายเมื่อเลื่อนลงเกิน ~40px
+(function () {
+  const hb = document.getElementById('history-body'), hint = document.getElementById('histHint');
+  if (!hb || !hint) return;
+  const update = () => {
+    const more = hb.scrollHeight - hb.clientHeight > 24;
+    hint.classList.toggle('show', more && hb.scrollTop < 40);
+  };
+  hb.addEventListener('scroll', update, { passive: true });
+  window.addEventListener('resize', update);
+  new MutationObserver(() => requestAnimationFrame(update)).observe(hb, { childList: true });
+  if (window.ResizeObserver) new ResizeObserver(update).observe(hb);
+})();
+
 let historyLastFocus = null;
 
 function openHistoryOverlay() {
@@ -1423,6 +1437,21 @@ function pfMonthsText(m) {
   if (r || !y) p.push(r + ' เดือน');
   return p.join(' ');
 }
+// เกณฑ์ระดับสมาชิก (ตรงกับ getTierInfo ใน GAS / เมนู "ระดับสมาชิก" ใน LINE — ถ้าแก้เกณฑ์ใน GAS ให้แก้ตารางนี้ด้วย)
+const TIER_TABLE = [
+  { label: 'Member',   emoji: '🏠',  yr: 'น้อยกว่า 1 ปี' },
+  { label: 'Silver',   emoji: '🥈',  yr: '1 – 3 ปี' },
+  { label: 'Gold',     emoji: '🥇',  yr: '3 – 5 ปี' },
+  { label: 'Platinum', emoji: '💎',  yr: '5 – 7 ปี' },
+  { label: 'Diamond',  emoji: '💠',  yr: '7 – 10 ปี' },
+  { label: 'Legend',   emoji: '👑',  yr: '10 – 15 ปี' },
+  { label: 'Founder',  emoji: '🏛️', yr: '15 ปีขึ้นไป' }
+];
+function tierTableHtml(cur) {
+  return `<details class="pf-tiers"><summary>ดูระดับสมาชิกทั้งหมด</summary><ul>` +
+    TIER_TABLE.map(t => `<li${t.label === cur ? ' class="on"' : ''}><span class="pt-e">${t.emoji}</span><span class="pt-n">${t.label}${t.label === cur ? '<em>คุณอยู่ที่นี่</em>' : ''}</span><span class="pt-y">${t.yr}</span></li>`).join('') +
+    `</ul><p>นับจากวันที่เริ่มสัญญาเช่าถึงปัจจุบัน</p></details>`;
+}
 function pfHelperName(key) { return (HELPER_META[key] && HELPER_META[key].name) || key; }
 function renderProfile(d) {
   const num = (n) => Number(n || 0).toLocaleString('th-TH');
@@ -1458,6 +1487,7 @@ function renderProfile(d) {
       <div class="pf-bar"><i style="width:${Math.max(0, Math.min(100, Number(tierObj.progress) || 0))}%"></i></div>
       <p class="pf-tier-next">${tierObj.nextLabel ? 'ระดับถัดไป ' + esc((tierObj.nextEmoji || '') + ' ' + tierObj.nextLabel).trim() + ' · อีก ' + esc(pfMonthsText(tierObj.monthsLeft)) : 'ระดับสูงสุดแล้ว'}</p>
       <small>ระดับสมาชิกนับจากระยะเวลาที่เช่า และมีผลต่อโอกาสได้ส่วนลดในกล่องสุ่ม</small>
+      ${tierTableHtml(tierObj.label)}
     </div>` : '';
   const bonus = Number(d.birthday_bonus || 0);
   const pending = Number(d.pending_boxes || 0);
