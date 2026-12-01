@@ -1662,7 +1662,7 @@ function renderHistory(history) {
         ? `<span class="cp-amt"><small>ส่วนลด</small>฿${Number(it.amount).toLocaleString()}</span>
            <span class="cp-sub">หักจากบิลค่าเช่า</span>`
         : `<span class="cp-amt is-muted">ไม่ได้ใช้สิทธิ์</span>
-           <span class="cp-sub">กล่องนี้หมดอายุไปแล้ว</span>`;
+           <span class="cp-sub">หมดอายุแล้ว</span>`;
       return `
         <li class="cp cp-${st}" style="--tier-color:${meta.color}">
           <span class="cp-logo"><img src="assets/logo.png" alt="" loading="lazy"></span>
