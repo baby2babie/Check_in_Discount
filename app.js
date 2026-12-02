@@ -457,6 +457,19 @@ function upgradeDesc() {
   return n ? `ลุ้นด้วยรางวัลของกล่อง ${n} วัน` : HELPER_META.up.desc;
 }
 
+// รายการ "รู้จักตัวช่วยทั้งหมด" (ข้อความคงที่จาก HELPER_META) — เติมครั้งเดียวตอนโหลดหน้า
+(function fillHelperInfo() {
+  const ul = document.getElementById('hsInfoList');
+  if (!ul) return;
+  Object.keys(HELPER_META).forEach((k) => {
+    const li = document.createElement('li');
+    const b = document.createElement('b'); b.textContent = HELPER_META[k].name;
+    const s = document.createElement('span'); s.textContent = HELPER_META[k].desc;
+    li.appendChild(b); li.appendChild(s);
+    ul.appendChild(li);
+  });
+})();
+
 function renderHelperSheet() {
   const d = helperData;
   document.getElementById('hsPoints').textContent = d ? d.points : 0;

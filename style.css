@@ -1044,3 +1044,24 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
   .helper-tip{ animation:none; }
   .btn.ghost.respin.helper.nudge{ animation:none; box-shadow:inset 0 0 0 2px var(--rs-bd), 0 0 0 4px rgba(232,185,74,.38); }
 }
+
+
+/* ===== แผ่นเลือกตัวช่วย: รู้จักตัวช่วยทั้งหมด (2 คอลัมน์: ตัวช่วย | คำอธิบาย) ===== */
+.helper-card{ max-height:88vh; max-height:88dvh; overflow-y:auto; overscroll-behavior:contain; }
+.hs-info{ margin-top:12px; border-top:1px dashed #E5D9D1; padding-top:8px; }
+.hs-info summary{
+  cursor:pointer; list-style:none; min-height:36px; display:flex; align-items:center; justify-content:space-between;
+  font-size:13.5px; font-weight:600; color:#6E0A12;
+}
+.hs-info summary::-webkit-details-marker{ display:none; }
+.hs-info summary::after{
+  content:""; width:7px; height:7px; border-right:2px solid currentColor; border-bottom:2px solid currentColor;
+  transform:rotate(45deg) translateY(-2px); transition:transform .2s;
+}
+.hs-info[open] summary::after{ transform:rotate(-135deg) translateY(-2px); }
+.hs-info-head, .hs-info-list li{ display:grid; grid-template-columns:104px 1fr; gap:12px; }
+.hs-info-head{ padding:6px 0; font-size:12px; color:#8A7B7B; border-bottom:1px solid #EFE6DF; }
+.hs-info-list{ list-style:none; margin:0; padding:0; }
+.hs-info-list li{ padding:9px 0; border-bottom:1px solid #F4ECE6; font-size:13px; line-height:1.5; }
+.hs-info-list li b{ font-weight:600; color:#2B1A1A; word-break:break-word; }
+.hs-info-list li span{ color:#6B5A5A; }
