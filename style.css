@@ -1013,7 +1013,6 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 
 /* ===== คำแนะนำตัวช่วย: ฟองครั้งแรก + ปุ่มเรือง + บรรทัดข้อความ ===== */
 .start-row{ position:relative; }
-.helper-note[hidden]{ display:none; }
 .helper-tip{
   position:absolute; left:0; bottom:calc(100% + 14px); z-index:6;
   display:flex; align-items:center; gap:10px; max-width:100%;
@@ -1065,3 +1064,11 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 .hs-info-list li{ padding:9px 0; border-bottom:1px solid #F4ECE6; font-size:13px; line-height:1.5; }
 .hs-info-list li b{ font-weight:600; color:#2B1A1A; word-break:break-word; }
 .hs-info-list li span{ color:#6B5A5A; }
+
+/* แถวปุ่มของแผ่นตัวช่วย ติดอยู่ล่างการ์ดเสมอ แม้กางตาราง "รู้จักตัวช่วยทั้งหมด" จนต้องเลื่อน */
+.helper-card .respin-row{
+  --pb:max(28px, env(safe-area-inset-bottom));          /* = padding ล่างของการ์ด ให้พื้นขาวคลุมถึงขอบล่างสุด */
+  position:sticky; bottom:calc(-1 * var(--pb)); z-index:2;
+  margin:10px 0 calc(-1 * var(--pb)); padding:12px 0 var(--pb);
+  background:linear-gradient(to bottom, rgba(255,255,255,0), #fff 14px);
+}

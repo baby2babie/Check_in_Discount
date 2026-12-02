@@ -341,36 +341,33 @@ function syncHelperBtn() {
 }
 
 // คำแนะนำตัวช่วย (แสดงเฉพาะเมื่อมีตัวช่วยที่แต้มพอซื้อได้อย่างน้อย 1 ตัว และไม่ใช่กล่อง PAID)
-//  - ครั้งแรกต่อเครื่อง: ฟองแนะนำ 9 วินาที (ปิดเองได้) + ปุ่มเรืองจนกว่าจะเปิดดูตัวช่วย
-//  - ครั้งต่อๆ ไป: บรรทัดข้อความสั้นๆ เท่านั้น (ไม่บอกแต้ม)
-let helperTipState = 'idle';   // idle | showing | done
+//  - ทุกครั้งที่ขึ้นกล่องใบใหม่: ฟองแนะนำ 9 วินาที (กด ✕ ปิดเองได้) + ปุ่มตัวช่วยเรืองจนกว่าจะเปิดดู
+//  - ไม่จำค่าใดๆ ในเครื่องผู้ใช้ (ไม่ใช้ localStorage) และฟองลอยเหนือปุ่ม ไม่กินพื้นที่ วงล้อจึงไม่ขยับ/ไม่เล็กลง
 let helperTipTimer = null;
+let helperTipToken = null;     // token ของกล่องที่ฟองเคยขึ้นแล้ว (กันขึ้นซ้ำในกล่องใบเดิม)
+let helperOpenedToken = null;  // token ของกล่องที่ผู้ใช้เปิดดูตัวช่วยแล้ว (เลิกเรืองปุ่ม)
 const helperTipEl = document.getElementById('helperTip');
-const helperNoteEl = document.getElementById('helperNote');
 function hideHelperTip() {
   clearTimeout(helperTipTimer);
   helperTipEl.hidden = true;
-  if (helperTipState === 'showing') helperTipState = 'done';
-  updateHelperHints();
 }
 function updateHelperHints() {
   const idle = !startBtn.classList.contains('hide');
-  const ok = idle && !currentIsPaid() && helperData && helperData.token === currentToken() &&
+  const tk = currentToken();
+  const ok = idle && !currentIsPaid() && helperData && helperData.token === tk &&
              helperData.options.some((o) => o.affordable);
   if (!ok) {
-    helperNoteEl.hidden = true;
     helperBtn.classList.remove('nudge');
-    if (helperTipState === 'showing') { clearTimeout(helperTipTimer); helperTipEl.hidden = true; helperTipState = 'done'; }
+    hideHelperTip();
     return;
   }
-  if (helperTipState === 'idle' && lsGet('helperTipSeen') !== '1') {
-    helperTipState = 'showing';
-    lsSet('helperTipSeen', '1');
+  if (helperTipToken !== tk) {
+    helperTipToken = tk;
     helperTipEl.hidden = false;
+    clearTimeout(helperTipTimer);
     helperTipTimer = setTimeout(hideHelperTip, 9000);
   }
-  helperBtn.classList.toggle('nudge', lsGet('helperOpened') !== '1');
-  helperNoteEl.hidden = helperTipState === 'showing';   // ซ่อนระหว่างฟองแสดง แล้วโผล่เมื่อฟองหาย
+  helperBtn.classList.toggle('nudge', helperOpenedToken !== tk);
 }
 document.getElementById('helperTipX').addEventListener('click', hideHelperTip);
 new MutationObserver(syncHelperBtn).observe(startBtn, { attributes: true, attributeFilter: ['class'] });
@@ -496,9 +493,9 @@ function renderHelperSheet() {
 
 helperBtn.addEventListener('click', async () => {
   if (busy) return;
-  lsSet('helperOpened', '1');
+  helperOpenedToken = currentToken();
   helperBtn.classList.remove('nudge');
-  if (helperTipState === 'showing') hideHelperTip();
+  hideHelperTip();
   helperPick = helperChoice;
   const token = currentToken();
   if (helperData && helperData.token === token && helperData.options.length) {   // ข้อมูลพร้อมแล้ว: ขึ้นรายการทันที ไม่โชว์ "กำลังโหลด"
