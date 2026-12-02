@@ -291,8 +291,11 @@ const HELPER_META = {
   two:   { name: 'TWIN',    short: 'TWIN',    desc: 'ระบบหมุนให้ 2 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
   triple:{ name: 'TRIPLE',  short: 'TRIPLE',  desc: 'ระบบหมุนให้ 3 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
   magnet:{ name: 'MAGNET',  short: 'MAGNET',  desc: 'ดึงโอกาสไปที่ส่วนลดสูงสุดของกล่อง' },
-  vip:   { name: 'LEGEND TOUCH', short: 'LEGEND', desc: 'ลุ้นด้วยสิทธิ์ระดับ Legend 1 รอบ' }
+  vip:   { name: 'LEGEND TOUCH', short: 'LEGEND', desc: 'ลุ้นด้วยสิทธิ์ระดับ Legend 1 รอบ' },
+  comeback: { name: 'COMEBACK', short: 'COMEBACK', desc: 'ถ้าได้ส่วนลดต่ำสุด ระบบสุ่มใหม่ให้อีก 1 ครั้ง' },
+  mystery:  { name: 'MYSTERY',  short: 'MYSTERY',  desc: 'ระบบสุ่มเอฟเฟกต์ลับให้ 1 แบบ รู้ผลหลังหมุน' }
 };
+const MYST_NAME = { boost: 'BOOSTER', floor: 'SAFE+', up: 'UPGRADE', two: 'TWIN', triple: 'TRIPLE', magnet: 'MAGNET', comeback: 'COMEBACK' };
 let helperData = null;       // { token, points, options:[{key,price,affordable}] }
 let helperLoading = null;    // promise ระหว่างโหลด
 let helperChoice = null;     // key ที่เลือกไว้ (หรือ null)
@@ -334,7 +337,42 @@ function syncHelperBtn() {
   const noOpt = helperData && helperData.options.length === 0;
   helperBtn.style.display = (idle && !currentIsPaid() && !noOpt) ? '' : 'none';
   if (idle && !currentIsPaid()) loadHelperInfo();
+  updateHelperHints();
 }
+
+// คำแนะนำตัวช่วย (แสดงเฉพาะเมื่อมีตัวช่วยที่แต้มพอซื้อได้อย่างน้อย 1 ตัว และไม่ใช่กล่อง PAID)
+//  - ครั้งแรกต่อเครื่อง: ฟองแนะนำ 9 วินาที (ปิดเองได้) + ปุ่มเรืองจนกว่าจะเปิดดูตัวช่วย
+//  - ครั้งต่อๆ ไป: บรรทัดข้อความสั้นๆ เท่านั้น (ไม่บอกแต้ม)
+let helperTipState = 'idle';   // idle | showing | done
+let helperTipTimer = null;
+const helperTipEl = document.getElementById('helperTip');
+const helperNoteEl = document.getElementById('helperNote');
+function hideHelperTip() {
+  clearTimeout(helperTipTimer);
+  helperTipEl.hidden = true;
+  if (helperTipState === 'showing') helperTipState = 'done';
+  updateHelperHints();
+}
+function updateHelperHints() {
+  const idle = !startBtn.classList.contains('hide');
+  const ok = idle && !currentIsPaid() && helperData && helperData.token === currentToken() &&
+             helperData.options.some((o) => o.affordable);
+  if (!ok) {
+    helperNoteEl.hidden = true;
+    helperBtn.classList.remove('nudge');
+    if (helperTipState === 'showing') { clearTimeout(helperTipTimer); helperTipEl.hidden = true; helperTipState = 'done'; }
+    return;
+  }
+  if (helperTipState === 'idle' && lsGet('helperTipSeen') !== '1') {
+    helperTipState = 'showing';
+    lsSet('helperTipSeen', '1');
+    helperTipEl.hidden = false;
+    helperTipTimer = setTimeout(hideHelperTip, 9000);
+  }
+  helperBtn.classList.toggle('nudge', lsGet('helperOpened') !== '1');
+  helperNoteEl.hidden = helperTipState === 'showing';   // ซ่อนระหว่างฟองแสดง แล้วโผล่เมื่อฟองหาย
+}
+document.getElementById('helperTipX').addEventListener('click', hideHelperTip);
 new MutationObserver(syncHelperBtn).observe(startBtn, { attributes: true, attributeFilter: ['class'] });
 
 // เริ่มดึงตัวช่วยของกล่องใบถัดไปทันทีที่ backend ตอบว่าเปิดกล่องสำเร็จ (แต้มถูกหักแล้ว) — ระหว่างที่วงล้อยังหมุนไปหยุดอยู่
@@ -356,7 +394,27 @@ function setHelperHint(res, fromMilestone) {
     if (n) pendingHint = `UPGRADE ลุ้นด้วยรางวัลของกล่อง ${n} วัน`;
   } else if (res.helper_used === 'vip') {
     pendingHint = 'LEGEND TOUCH ลุ้นด้วยสิทธิ์ระดับ Legend';
+  } else if (res.helper_used === 'comeback') {
+    pendingHint = comebackHint(res.draws);
+  } else if (res.helper_used === 'mystery' && res.draws) {
+    const cut = String(res.draws).indexOf('|');
+    const eff = cut < 0 ? String(res.draws) : String(res.draws).slice(0, cut);
+    const sub = cut < 0 ? '' : String(res.draws).slice(cut + 1);
+    const nm = MYST_NAME[eff] || eff;
+    const p = sub.split(',').map(Number);
+    let more = '';
+    if (eff === 'two' && p.length === 2) more = p[0] !== p[1] ? ` ได้ ${p[0]} กับ ${p[1]} บาท เลือก ${amt} บาท` : ` ได้ ${amt} บาททั้งสองครั้ง`;
+    else if (eff === 'triple' && p.length === 3) more = ` ได้ ${p.join(' กับ ')} บาท เลือก ${amt} บาท`;
+    else if (eff === 'up' && /^from \d+$/.test(sub)) more = ` ลุ้นด้วยรางวัลของกล่อง ${sub.slice(5)} วัน`;
+    else if (eff === 'comeback') more = comebackHint(sub).replace('COMEBACK', '');
+    pendingHint = `MYSTERY กลายเป็น ${nm}${more}`;
   }
+}
+function comebackHint(draws) {
+  const p = String(draws || '').split(',').map(Number).filter((n) => !isNaN(n));
+  if (p.length === 2) return `COMEBACK ได้ต่ำสุด ${p[0]} บาท จึงสุ่มใหม่ ได้ ${p[1]} บาท`;
+  if (p.length === 1) return `COMEBACK ได้ ${p[0]} บาท ไม่ต้องสุ่มใหม่`;
+  return 'COMEBACK';
 }
 let helperNext = null;       // { token, p: promise, data }
 function prefetchNextHelper() {
@@ -425,6 +483,9 @@ function renderHelperSheet() {
 
 helperBtn.addEventListener('click', async () => {
   if (busy) return;
+  lsSet('helperOpened', '1');
+  helperBtn.classList.remove('nudge');
+  if (helperTipState === 'showing') hideHelperTip();
   helperPick = helperChoice;
   const token = currentToken();
   if (helperData && helperData.token === token && helperData.options.length) {   // ข้อมูลพร้อมแล้ว: ขึ้นรายการทันที ไม่โชว์ "กำลังโหลด"

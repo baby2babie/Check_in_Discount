@@ -164,7 +164,14 @@
 
   <div class="dock">
     <p class="notice" id="instruction" aria-live="polite"></p>
+    <p class="notice helper-note" id="helperNote" hidden>ใช้ตัวช่วยลุ้นส่วนลดสูงขึ้นได้</p>
     <div class="start-row" id="startRow">
+      <div class="helper-tip" id="helperTip" role="note" hidden>
+        <span>ลองตัวช่วยดู — ใช้แต้มเช็คอินเพิ่มโอกาสได้ส่วนลดสูงขึ้น</span>
+        <button type="button" class="helper-tip-x" id="helperTipX" aria-label="ปิดคำแนะนำ">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
       <button class="btn ghost respin helper" id="helperBtn" type="button"><span id="helperBtnText">ตัวช่วย</span></button>
       <button class="btn primary hide" id="startBtn" type="button">ลุ้นรางวัล</button>
     </div>
