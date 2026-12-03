@@ -1058,7 +1058,7 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
   transform:rotate(45deg) translateY(-2px); transition:transform .2s;
 }
 .hs-info[open] summary::after{ transform:rotate(-135deg) translateY(-2px); }
-.hs-info-head, .hs-info-list li{ display:grid; grid-template-columns:104px 1fr; gap:12px; }
+.hs-info-head, .hs-info-list li{ display:grid; grid-template-columns:30px 112px 1fr; gap:10px; align-items:center; }
 .hs-info-head{ padding:6px 0; font-size:12px; color:#8A7B7B; border-bottom:1px solid #EFE6DF; }
 .hs-info-list{ list-style:none; margin:0; padding:0; }
 .hs-info-list li{ padding:9px 0; border-bottom:1px solid #F4ECE6; font-size:13px; line-height:1.5; }
@@ -1072,3 +1072,22 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
   margin:10px 0 calc(-1 * var(--pb)); padding:12px 0 var(--pb);
   background:linear-gradient(to bottom, rgba(255,255,255,0), #fff 14px);
 }
+
+/* ป้ายเกรดตัวช่วย: S ทอง · A ม่วง · B ฟ้า · C เทา · ? รุ้ง (MYSTERY) */
+.gr{ display:inline-grid; place-items:center; flex:none; font-style:normal; font-weight:700; line-height:1; color:#fff; }
+.gr-S{ background:linear-gradient(145deg,#FFD35A,#E39A00); color:#4A2E00; }
+.gr-A{ background:linear-gradient(145deg,#9A6CF0,#6A3CC8); }
+.gr-B{ background:linear-gradient(145deg,#4C9BEA,#2468C4); }
+.gr-C{ background:linear-gradient(145deg,#A9B5B1,#7C8A86); }
+.gr-Q{ background:conic-gradient(from 200deg,#E39A00,#6A3CC8,#2468C4,#7C8A86,#E39A00); }
+.hs-name{ display:flex; align-items:center; gap:7px; }
+.hs-opt .hs-name{ display:flex; align-items:center; gap:7px; }
+.hs-opt .hs-name .gr{ width:20px; height:20px; border-radius:6px; font-size:12px; }
+.hs-info-list li .gr{ width:26px; height:26px; border-radius:8px; font-size:14px; }
+.helper-card .hs-grade-note{ margin:8px 0 2px; font-size:12px; line-height:1.5; color:#9A8A8A; text-align:center; }
+
+/* คูปองตัวช่วยฟรี (ห้องโชคดีตัวช่วย): การ์ดทองอ่อน + ราคา "ฟรี" สีเขียว + บรรทัดวันหมดอายุ */
+.hs-opt.vou{ border-color:#E8B94A; background:linear-gradient(135deg,#FFF9E8,#FFF1CC); }
+.hs-opt.vou .hs-price{ color:#1F8A4C; }
+.hs-opt.vou.sel{ border-color:#B3121F; box-shadow:0 0 0 1px #B3121F inset; background:linear-gradient(135deg,#FFF9E8,#FFF1CC); }
+.hs-opt .hs-exp{ display:block; margin-top:2px; font-size:11.5px; line-height:1.4; color:#B45309; font-weight:600; }

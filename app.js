@@ -284,22 +284,29 @@ function renderStateUI() {
 //  ตัวช่วยก่อนลุ้น (จ่ายด้วยแต้มเช็คอิน) — เลือกได้ 1 ตัวต่อกล่อง ฝั่ง backend ตัดสินราคา/สิทธิ์/แต้มทั้งหมด
 //  ฝั่งนี้แค่ถามตัวเลือก (helperInfo) แล้วส่งชื่อตัวช่วยไปพร้อมคำขอเปิดกล่อง (openLootBox + helper)
 // ============================================================
+// g = เกรดความแรง (S สูงสุด · A · B · C) จากค่าเฉลี่ยส่วนลดที่เพิ่มจริงของแต่ละตัว  '?' = MYSTERY (สุ่มข้ามเกรด)
 const HELPER_META = {
-  boost: { name: 'BOOSTER', short: 'BOOSTER', desc: 'โอกาสได้ส่วนลดสูงขึ้นกว่าปกติ' },
-  floor: { name: 'SAFE+',   short: 'SAFE+',   desc: 'รอบนี้จะไม่ได้ส่วนลดต่ำสุดของกล่องแน่นอน' },
-  up:    { name: 'UPGRADE', short: 'UPGRADE', desc: 'ลุ้นด้วยรางวัลของกล่องระดับถัดไป' },
-  two:   { name: 'TWIN',    short: 'TWIN',    desc: 'ระบบหมุนให้ 2 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
-  triple:{ name: 'TRIPLE',  short: 'TRIPLE',  desc: 'ระบบหมุนให้ 3 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
-  magnet:{ name: 'MAGNET',  short: 'MAGNET',  desc: 'ดึงโอกาสไปที่ส่วนลดสูงสุดของกล่อง' },
-  vip:   { name: 'LEGEND TOUCH', short: 'LEGEND', desc: 'ลุ้นด้วยสิทธิ์ระดับ Legend 1 รอบ' },
-  comeback: { name: 'COMEBACK', short: 'COMEBACK', desc: 'ถ้าได้ส่วนลดต่ำสุด ระบบสุ่มใหม่ให้อีก 1 ครั้ง' },
-  mystery:  { name: 'MYSTERY',  short: 'MYSTERY',  desc: 'ระบบสุ่มเอฟเฟกต์ลับให้ 1 แบบ รู้ผลหลังหมุน' }
+  boost: { name: 'BOOSTER', g: 'C', short: 'BOOSTER', desc: 'โอกาสได้ส่วนลดสูงขึ้นกว่าปกติ' },
+  floor: { name: 'SAFE+', g: 'B',   short: 'SAFE+',   desc: 'รอบนี้จะไม่ได้ส่วนลดต่ำสุดของกล่องแน่นอน' },
+  up:    { name: 'UPGRADE', g: 'S', short: 'UPGRADE', desc: 'ลุ้นด้วยรางวัลของกล่องระดับถัดไป' },
+  two:   { name: 'TWIN', g: 'A',    short: 'TWIN',    desc: 'ระบบหมุนให้ 2 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
+  triple:{ name: 'TRIPLE', g: 'S',  short: 'TRIPLE',  desc: 'ระบบหมุนให้ 3 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
+  magnet:{ name: 'MAGNET', g: 'A',  short: 'MAGNET',  desc: 'ดึงโอกาสไปที่ส่วนลดสูงสุดของกล่อง' },
+  vip:   { name: 'LEGEND TOUCH', g: 'B', short: 'LEGEND', desc: 'ลุ้นด้วยสิทธิ์ระดับ Legend 1 รอบ' },
+  comeback: { name: 'COMEBACK', g: 'C', short: 'COMEBACK', desc: 'ถ้าได้ส่วนลดต่ำสุด ระบบสุ่มใหม่ให้อีก 1 ครั้ง' },
+  mystery:  { name: 'MYSTERY', g: '?',  short: 'MYSTERY',  desc: 'สุ่มตัวช่วยเกรด S, A, B, C อัตโนมัติ 1 ตัว' }
 };
 const MYST_NAME = { boost: 'BOOSTER', floor: 'SAFE+', up: 'UPGRADE', two: 'TWIN', triple: 'TRIPLE', magnet: 'MAGNET', comeback: 'COMEBACK' };
 let helperData = null;       // { token, points, options:[{key,price,affordable}] }
 let helperLoading = null;    // promise ระหว่างโหลด
-let helperChoice = null;     // key ที่เลือกไว้ (หรือ null)
-let helperPick = null;       // key ที่กำลังเลือกในแผ่น (ยังไม่ยืนยัน)
+let helperChoice = null;     // ref ที่เลือกไว้ (หรือ null)
+let helperPick = null;       // ref ที่กำลังเลือกในแผ่น (ยังไม่ยืนยัน)
+// ref ของตัวเลือก: คูปองตัวช่วยฟรี = 'v<id>' | ตัวช่วยจ่ายแต้ม = key  (ตัวช่วยเดียวกันอาจมีทั้งคูปองและแบบจ่ายแต้ม จึงต้องแยก)
+const refOf = (o) => (o.voucher ? 'v' + o.voucher : o.key);
+const optByRef = (ref) => (helperData ? helperData.options.find((o) => refOf(o) === ref) : null);
+const hasVoucher = () => !!(helperData && helperData.options.some((o) => o.voucher));
+const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function thDay(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? Number(m[3]) + ' ' + TH_MON[Number(m[2]) - 1] : ''; }
 
 function currentToken() { return stock.length ? lootTokens[stock[0]] : null; }
 function currentIsPaid() { return stock.length && stock[0] === 'PAID'; }
@@ -347,6 +354,8 @@ let helperTipTimer = null;
 let helperTipToken = null;     // token ของกล่องที่ฟองเคยขึ้นแล้ว (กันขึ้นซ้ำในกล่องใบเดิม)
 let helperOpenedToken = null;  // token ของกล่องที่ผู้ใช้เปิดดูตัวช่วยแล้ว (เลิกเรืองปุ่ม)
 const helperTipEl = document.getElementById('helperTip');
+const helperTipTxt = helperTipEl.querySelector('span');
+const HELPER_TIP_DEFAULT = helperTipTxt.textContent;
 function hideHelperTip() {
   clearTimeout(helperTipTimer);
   helperTipEl.hidden = true;
@@ -363,6 +372,8 @@ function updateHelperHints() {
   }
   if (helperTipToken !== tk) {
     helperTipToken = tk;
+    const vo = helperData.options.find((o) => o.voucher);   // มีคูปองตัวช่วยฟรี: ฟองบอกวันหมดอายุ (ไม่บอกชื่อตัวช่วย)
+    helperTipTxt.textContent = vo ? 'คุณมีตัวช่วยฟรี หมดอายุ ' + thDay(vo.expires) : HELPER_TIP_DEFAULT;
     helperTipEl.hidden = false;
     clearTimeout(helperTipTimer);
     helperTipTimer = setTimeout(hideHelperTip, 9000);
@@ -400,11 +411,11 @@ function setHelperHint(res, fromMilestone) {
     const nm = MYST_NAME[eff] || eff;
     const p = sub.split(',').map(Number);
     let more = '';
-    if (eff === 'two' && p.length === 2) more = p[0] !== p[1] ? ` ได้ ${p[0]} กับ ${p[1]} บาท เลือก ${amt} บาท` : ` ได้ ${amt} บาททั้งสองครั้ง`;
-    else if (eff === 'triple' && p.length === 3) more = ` ได้ ${p.join(' กับ ')} บาท เลือก ${amt} บาท`;
-    else if (eff === 'up' && /^from \d+$/.test(sub)) more = ` ลุ้นด้วยรางวัลของกล่อง ${sub.slice(5)} วัน`;
-    else if (eff === 'comeback') more = comebackHint(sub).replace('COMEBACK', '');
-    pendingHint = `MYSTERY กลายเป็น ${nm}${more}`;
+    if (eff === 'two' && p.length === 2) more = p[0] !== p[1] ? ` · ได้ ${p[0]} กับ ${p[1]} บาท เลือก ${amt} บาท` : ` · ได้ ${amt} บาททั้งสองครั้ง`;
+    else if (eff === 'triple' && p.length === 3) more = ` · ได้ ${p.join(' กับ ')} บาท เลือก ${amt} บาท`;
+    else if (eff === 'up' && /^from \d+$/.test(sub)) more = ` · ลุ้นด้วยรางวัลของกล่อง ${sub.slice(5)} วัน`;
+    else if (eff === 'comeback') more = comebackHint(sub).replace('COMEBACK', ' ·');
+    pendingHint = `MYSTERY สุ่มได้ ${nm}${more}`;
   }
 }
 function comebackHint(draws) {
@@ -454,12 +465,22 @@ function upgradeDesc() {
   return n ? `ลุ้นด้วยรางวัลของกล่อง ${n} วัน` : HELPER_META.up.desc;
 }
 
+// ป้ายเกรด: S ทอง · A ม่วง · B ฟ้า · C เทา · ? รุ้ง (MYSTERY)
+function gradeBadge(g) {
+  const i = document.createElement('i');
+  i.className = 'gr gr-' + (g === '?' ? 'Q' : g);
+  i.textContent = g || '';
+  i.setAttribute('aria-label', g === '?' ? 'สุ่มข้ามเกรด' : 'เกรด ' + g);
+  return i;
+}
+
 // รายการ "รู้จักตัวช่วยทั้งหมด" (ข้อความคงที่จาก HELPER_META) — เติมครั้งเดียวตอนโหลดหน้า
 (function fillHelperInfo() {
   const ul = document.getElementById('hsInfoList');
   if (!ul) return;
   Object.keys(HELPER_META).forEach((k) => {
     const li = document.createElement('li');
+    li.appendChild(gradeBadge(HELPER_META[k].g));
     const b = document.createElement('b'); b.textContent = HELPER_META[k].name;
     const s = document.createElement('span'); s.textContent = HELPER_META[k].desc;
     li.appendChild(b); li.appendChild(s);
@@ -477,18 +498,25 @@ function renderHelperSheet() {
     const off = !o.affordable;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'hs-opt' + (off ? ' off' : '') + (helperPick === o.key ? ' sel' : '');
+    b.className = 'hs-opt' + (off ? ' off' : '') + (o.voucher ? ' vou' : '') + (helperPick === refOf(o) ? ' sel' : '');
     b.innerHTML = '<span class="hs-radio"></span><span class="hs-txt"><span class="hs-name"></span><span class="hs-desc"></span></span><span class="hs-price"></span>';
     b.querySelector('.hs-name').textContent = meta.name;
+    b.querySelector('.hs-name').appendChild(gradeBadge(meta.g));
     b.querySelector('.hs-desc').textContent = off ? 'แต้มไม่พอ' : (o.key === 'up' ? upgradeDesc() : meta.desc);
-    b.querySelector('.hs-price').textContent = o.price + ' แต้ม';
-    if (!off) b.addEventListener('click', () => { helperPick = o.key; renderHelperSheet(); });
+    if (o.voucher) {   // คูปองตัวช่วยฟรี (ได้จากห้องโชคดีตัวช่วย): ไม่หักแต้ม + บอกวันหมดอายุ
+      const exp = document.createElement('span'); exp.className = 'hs-exp'; exp.textContent = 'ตัวช่วยฟรี · หมดอายุ ' + thDay(o.expires);
+      b.querySelector('.hs-txt').appendChild(exp);
+      b.querySelector('.hs-price').textContent = 'ฟรี';
+    } else {
+      b.querySelector('.hs-price').textContent = o.price + ' แต้ม';
+    }
+    if (!off) b.addEventListener('click', () => { helperPick = refOf(o); renderHelperSheet(); });
     list.appendChild(b);
   });
   const yes = document.getElementById('hsYes');
-  const sel = d && d.options.find((o) => o.key === helperPick);
+  const sel = d && d.options.find((o) => refOf(o) === helperPick);
   yes.disabled = !sel;
-  yes.textContent = sel ? `ยืนยัน · ${sel.price} แต้ม` : 'เลือกตัวช่วย';
+  yes.textContent = sel ? (sel.voucher ? 'ยืนยัน · ใช้ตัวช่วยฟรี' : `ยืนยัน · ${sel.price} แต้ม`) : 'เลือกตัวช่วย';
 }
 
 helperBtn.addEventListener('click', async () => {
@@ -520,11 +548,11 @@ document.getElementById('hsNo').addEventListener('click', () => {
   helperSheet.hidden = true;
 });
 document.getElementById('hsYes').addEventListener('click', () => {
-  const o = helperData && helperData.options.find((x) => x.key === helperPick);
+  const o = optByRef(helperPick);
   if (!o) return;
-  helperChoice = o.key;
+  helperChoice = refOf(o);
   helperBtn.classList.add('on');
-  document.getElementById('helperBtnText').textContent = `${HELPER_META[o.key].short} · ${o.price} แต้ม`;
+  document.getElementById('helperBtnText').textContent = `${HELPER_META[o.key].short} · ${o.voucher ? 'ฟรี' : o.price + ' แต้ม'}`;
   helperSheet.hidden = true;
 });
 helperSheet.addEventListener('click', (e) => { if (e.target === helperSheet) helperSheet.hidden = true; });
@@ -1187,7 +1215,9 @@ async function startRound() {
 
   const milestone = stock[0];
   const token = lootTokens[milestone];
-  const helperKey = (milestone !== 'PAID' && helperChoice) ? helperChoice : '';
+  const chosen = (milestone !== 'PAID' && helperChoice) ? optByRef(helperChoice) : null;
+  const helperKey = chosen ? chosen.key : '';
+  const voucherId = (chosen && chosen.voucher) ? chosen.voucher : 0;   // คูปองฟรี: ส่ง id ไปด้วย ฐานข้อมูลตรวจเจ้าของ/วันหมดอายุเอง
   helperSheet.hidden = true;
 
   const HARD_TIMEOUT_MS = 30000;   // เวลารอ backend หลังผู้เล่นกดเริ่ม (มิลลิวินาที) — ปรับตัวเลขนี้ได้
@@ -1195,7 +1225,7 @@ async function startRound() {
   // ส่งคำขอเปิดจริง "ตอนผู้เล่นกดเริ่ม" (playRound เป็นคนเรียก)
   // request ไม่ถูกยกเลิกแม้ backend จะตอบช้า (auto-resync ผ่าน HARD_TIMEOUT_MS ถ้าช้าเกินไปจริงๆ)
   const requestOpen = () => {
-    const realPromise = callGAS('openLootBox', { token, helper: helperKey }, 45000).catch((err) => {
+    const realPromise = callGAS('openLootBox', voucherId ? { token, helper: helperKey, voucher: voucherId } : { token, helper: helperKey }, 45000).catch((err) => {
       console.error('openLootBox failed:', err);
       return { success: false, message: 'เชื่อมต่อกับระบบไม่สำเร็จ' };
     });
@@ -1342,7 +1372,7 @@ function applyRoomData(result) {
       points: Number(h.points) || 0,
       options: (h.eligible && Array.isArray(h.options)) ? h.options : []
     };
-    if (helperChoice && !helperData.options.some((o) => o.key === helperChoice && o.affordable)) {
+    if (helperChoice && !helperData.options.some((o) => refOf(o) === helperChoice && o.affordable)) {
       helperChoice = null;
       helperBtn.classList.remove('on');
       document.getElementById('helperBtnText').textContent = 'ตัวช่วย';
