@@ -284,15 +284,15 @@ function renderStateUI() {
 //  ตัวช่วยก่อนลุ้น (จ่ายด้วยแต้มเช็คอิน) — เลือกได้ 1 ตัวต่อกล่อง ฝั่ง backend ตัดสินราคา/สิทธิ์/แต้มทั้งหมด
 //  ฝั่งนี้แค่ถามตัวเลือก (helperInfo) แล้วส่งชื่อตัวช่วยไปพร้อมคำขอเปิดกล่อง (openLootBox + helper)
 // ============================================================
-// g = เกรดความแรง (S สูงสุด · A · B · C) จากค่าเฉลี่ยส่วนลดที่เพิ่มจริงของแต่ละตัว  '?' = MYSTERY (สุ่มข้ามเกรด)
+// g = เกรดตัวช่วย (S สูงสุด · A+ · A · B+ · B · C) เรียงตามส่วนลดที่เพิ่มเฉลี่ย โดยตัวเกรดสูงตั้งให้เจอน้อยกว่าและแลกแพงกว่า (น้ำหนัก/ราคาใน helper_config)  '?' = MYSTERY (สุ่มข้ามเกรด)
 const HELPER_META = {
   boost: { name: 'BOOSTER', g: 'C', short: 'BOOSTER', desc: 'โอกาสได้ส่วนลดสูงขึ้นกว่าปกติ' },
   floor: { name: 'SAFE+', g: 'B',   short: 'SAFE+',   desc: 'รอบนี้จะไม่ได้ส่วนลดต่ำสุดของกล่องแน่นอน' },
-  up:    { name: 'UPGRADE', g: 'S', short: 'UPGRADE', desc: 'ลุ้นด้วยรางวัลของกล่องระดับถัดไป' },
-  two:   { name: 'TWIN', g: 'A',    short: 'TWIN',    desc: 'ระบบหมุนให้ 2 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
+  up:    { name: 'UPGRADE', g: 'A+', short: 'UPGRADE', desc: 'ลุ้นด้วยรางวัลของกล่องระดับถัดไป' },
+  two:   { name: 'TWIN', g: 'B+',   short: 'TWIN',    desc: 'ระบบหมุนให้ 2 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
   triple:{ name: 'TRIPLE', g: 'S',  short: 'TRIPLE',  desc: 'ระบบหมุนให้ 3 ครั้ง เลือก 1 ส่วนลดที่ดีสุด' },
   magnet:{ name: 'MAGNET', g: 'A',  short: 'MAGNET',  desc: 'ดึงโอกาสไปที่ส่วนลดสูงสุดของกล่อง' },
-  vip:   { name: 'LEGEND TOUCH', g: 'B', short: 'LEGEND', desc: 'ลุ้นด้วยสิทธิ์ระดับ Legend 1 รอบ' },
+  vip:   { name: 'LEGEND TOUCH', g: 'A', short: 'LEGEND', desc: 'ลุ้นด้วยสิทธิ์ระดับ Legend 1 รอบ' },
   comeback: { name: 'COMEBACK', g: 'C', short: 'COMEBACK', desc: 'ถ้าได้ส่วนลดต่ำสุด ระบบสุ่มใหม่ให้อีก 1 ครั้ง' },
   mystery:  { name: 'MYSTERY', g: '?',  short: 'MYSTERY',  desc: 'สุ่มตัวช่วยเกรด S, A, B, C อัตโนมัติ 1 ตัว' }
 };
@@ -465,10 +465,10 @@ function upgradeDesc() {
   return n ? `ลุ้นด้วยรางวัลของกล่อง ${n} วัน` : HELPER_META.up.desc;
 }
 
-// ป้ายเกรด: S ทอง · A ม่วง · B ฟ้า · C เทา · ? รุ้ง (MYSTERY)
+// ป้ายเกรด: S ทอง · A/A+ ม่วง (A+ มีขอบทอง) · B/B+ ฟ้า (B+ มีขอบอ่อน) · C เทา · ? รุ้ง (MYSTERY)
 function gradeBadge(g) {
   const i = document.createElement('i');
-  i.className = 'gr gr-' + (g === '?' ? 'Q' : g);
+  i.className = 'gr gr-' + (g === '?' ? 'Q' : String(g).replace('+', 'p')) + (String(g).indexOf('+') > 0 ? ' gr-plus' : '');
   i.textContent = g || '';
   i.setAttribute('aria-label', g === '?' ? 'สุ่มข้ามเกรด' : 'เกรด ' + g);
   return i;
@@ -478,7 +478,8 @@ function gradeBadge(g) {
 (function fillHelperInfo() {
   const ul = document.getElementById('hsInfoList');
   if (!ul) return;
-  Object.keys(HELPER_META).forEach((k) => {
+  const GR_ORDER = ['S', 'A+', 'A', 'B+', 'B', 'C', '?'];   // เรียงตารางตามเกรด
+  Object.keys(HELPER_META).sort((x, y) => GR_ORDER.indexOf(HELPER_META[x].g) - GR_ORDER.indexOf(HELPER_META[y].g)).forEach((k) => {
     const li = document.createElement('li');
     li.appendChild(gradeBadge(HELPER_META[k].g));
     const b = document.createElement('b'); b.textContent = HELPER_META[k].name;

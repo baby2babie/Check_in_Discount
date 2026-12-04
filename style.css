@@ -1079,6 +1079,10 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 .gr-A{ background:linear-gradient(145deg,#9A6CF0,#6A3CC8); }
 .gr-B{ background:linear-gradient(145deg,#4C9BEA,#2468C4); }
 .gr-C{ background:linear-gradient(145deg,#A9B5B1,#7C8A86); }
+.gr-Ap{ background:linear-gradient(145deg,#9A6CF0,#6A3CC8); box-shadow:inset 0 0 0 2px #FFD35A; }
+.gr-Bp{ background:linear-gradient(145deg,#4C9BEA,#2468C4); box-shadow:inset 0 0 0 2px #BFE0FF; }
+.hs-opt .hs-name .gr.gr-plus{ font-size:10px; letter-spacing:-.3px; }
+.hs-info-list li .gr.gr-plus{ font-size:12px; letter-spacing:-.3px; }
 .gr-Q{ background:conic-gradient(from 200deg,#E39A00,#6A3CC8,#2468C4,#7C8A86,#E39A00); }
 .hs-name{ display:flex; align-items:center; gap:7px; }
 .hs-opt .hs-name{ display:flex; align-items:center; gap:7px; }
