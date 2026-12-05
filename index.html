@@ -100,7 +100,6 @@
       <img class="brand-logo" src="assets/logo.png" alt="โลโก้หอพัก">
       <div class="brand">
         <h1>วงล้อส่วนลด</h1>
-        <button type="button" class="room-pill" id="cabRoomBadge" hidden aria-haspopup="dialog" aria-label="ดูข้อมูลห้อง"></button>
       </div>
     </div>
     <div class="topbar-actions">
@@ -126,6 +125,8 @@
       </button>
     </div>
   </header>
+
+  <div class="pillrow"><button type="button" class="room-pill" id="cabRoomBadge" hidden aria-haspopup="dialog" aria-label="ดูข้อมูลห้อง"></button></div>
 
   <audio id="bgm" loop preload="none"></audio>
 
@@ -215,16 +216,7 @@
   </div>
 
 
-  <button type="button" class="footnote" id="termsBtn" aria-haspopup="dialog">เงื่อนไขการใช้สิทธิ์</button>
-</div>
-
-<!-- เงื่อนไขการใช้สิทธิ์ -->
-<div class="respin-sheet" id="termsSheet" hidden>
-  <div class="respin-card" role="dialog" aria-modal="true" aria-labelledby="termsTitle">
-    <h3 id="termsTitle">เงื่อนไขการใช้สิทธิ์</h3>
-    <p>สิทธิ์นี้สำหรับห้องที่เช่าอยู่ตามปกติเท่านั้น เงื่อนไขเป็นไปตามที่หอพักกำหนด และอาจมีการเปลี่ยนแปลงโดยไม่แจ้งล่วงหน้า</p>
-    <div class="respin-row"><button type="button" class="respin-no" id="termsClose">ปิด</button></div>
-  </div>
+  <p class="footnote">สิทธิ์นี้สำหรับห้องที่เช่าอยู่ตามปกติเท่านั้น เงื่อนไขเป็นไปตามที่หอพักกำหนด และอาจมีการเปลี่ยนแปลงโดยไม่แจ้งล่วงหน้า</p>
 </div>
 
 <div class="screen-flash" id="screenFlash" aria-hidden="true"></div>
@@ -261,7 +253,6 @@
       </button>
     </div>
     <div class="history-body" id="pf-body"></div>
-    <div class="pf-foot" id="pfFoot" hidden><button type="button" class="pf-histbtn" id="pfHistory">ดูประวัติการลุ้น</button></div>
   </div>
 </div>
 
