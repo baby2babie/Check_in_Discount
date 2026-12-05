@@ -751,7 +751,7 @@ function fitBoard() {
   if (!stage) return;
   const cs = getComputedStyle(stage);
   const h = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const w = stage.clientWidth;
+  const w = stage.clientWidth - 12;          // เว้นขอบจอข้างละ 6px
   const size = Math.floor(Math.min(w, h, 420));
   if (size >= 200) board.style.width = size + 'px';
 }
@@ -1350,7 +1350,7 @@ function renderRoomBadge() {
   cabRoomBadge.hidden = false;
   cabRoomBadge.innerHTML =
     '<span class="rp-room">ห้อง ' + esc(currentRoomNo) + '</span>' +
-    (currentTierLabel ? '<span class="rp-sep">·</span><i class="rp-dot"></i><span>ระดับสมาชิก ' + esc(currentTierLabel) + '</span>' : '') +
+    (currentTierLabel ? '<span class="rp-sep">·</span><i class="rp-dot"></i><span>' + esc(currentTierLabel) + '</span>' : '') +
     '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 1.5 7 5l-3.5 3.5"/></svg>';
 }
 
@@ -1520,15 +1520,12 @@ let pfLastFocus = null, pfCache = null;
 const PF_CACHE_MS = 60 * 1000;
 const pfOverlay = document.getElementById('profile-overlay');
 const pfBody = document.getElementById('pf-body');
+const pfFoot = document.getElementById('pfFoot');
 
 function pfSkeleton() {
   const b = (w, h) => `<i class="pf-skel" style="width:${w};height:${h}"></i>`;
-  pfBody.innerHTML = `
-    <div class="pf-head"><div class="pf-av">${esc(currentRoomNo || '')}</div>
-      <div class="pf-name"><b>ห้อง ${esc(currentRoomNo || '')}</b>${b('55%','12px')}</div></div>
-    <div class="pf-total">${b('40%','12px')}<div style="height:8px"></div>${b('50%','28px')}</div>
-    <div class="pf-cards">${b('100%','62px')}${b('100%','62px')}</div>
-    <div style="height:14px"></div>${b('100%','44px')}`;
+  pfFoot.hidden = true;
+  pfBody.innerHTML = `${b('100%','214px')}${b('100%','132px')}${b('100%','62px')}${b('100%','96px')}`;
 }
 function pfSinceText(s) {
   if (!s) return '';
@@ -1556,85 +1553,108 @@ const TIER_TABLE = [
   { label: 'Founder',  emoji: '🏛️', yr: '15 ปีขึ้นไป' }
 ];
 function tierTableHtml(cur) {
-  return `<details class="pf-tiers"><summary>ดูระดับสมาชิกทั้งหมด</summary><ul>` +
+  return `<ul>` +
     TIER_TABLE.map(t => `<li${t.label === cur ? ' class="on"' : ''}><span class="pt-e">${t.emoji}</span><span class="pt-n">${t.label}${t.label === cur ? '<em>คุณอยู่ที่นี่</em>' : ''}</span><span class="pt-y">${t.yr}</span></li>`).join('') +
-    `</ul><p>นับจากวันที่เริ่มสัญญาเช่าถึงปัจจุบัน</p></details>`;
+    `</ul><p>นับจากระยะเวลาที่เช่า (ตั้งแต่วันเริ่มสัญญา) และมีผลต่อโอกาสได้ส่วนลดในกล่องสุ่ม</p>`;
 }
 function pfHelperName(key) { return (HELPER_META[key] && HELPER_META[key].name) || key; }
+const PF_ICON_CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const PF_ICON_GIFT = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 3 9.5 3S12 7 12 7zm0 0c3 0 5-4 2.5-4S12 7 12 7z"/></svg>';
+
 function renderProfile(d) {
   const num = (n) => Number(n || 0).toLocaleString('th-TH');
-  const boxMap = {};
-  (d.boxes || []).forEach(b => { boxMap[String(b.tier)] = b; });
-  const dots = [7, 14, 21, 28].map(t => {
-    const b = boxMap[String(t)];
-    if (b && b.opened) return `<div class="pf-dot done"><i>✓</i>${t} วัน</div>`;
-    if (b) return `<div class="pf-dot ready"><i>${t}</i>รอเปิด</div>`;
-    return `<div class="pf-dot"><i>${t}</i>${t} วัน</div>`;
-  }).join('');
-  const lines = [];
-  (d.helpers || []).forEach(h => {
-    const box = /^\d+$/.test(String(h.tier)) ? 'เช็คอิน ' + esc(h.tier) + ' วัน' : 'ชำระบิลตรงเวลา';
-    const tags = [];
-    if (h.helper) tags.push(`<em class="pf-tag">ตัวช่วย ${esc(pfHelperName(h.helper))}</em>`);
-    if (h.respun) tags.push('<em class="pf-tag">ลุ้นอีกครั้ง</em>');
-    const amt = Number(h.discount || 0);
-    lines.push(`<li><span>${box}${tags.length ? '<br>' + tags.join(' ') : ''}</span><span>${amt > 0 ? 'ลด ' + num(amt) + ' บาท' : esc(h.prize || '-')}</span></li>`);
-  });
+  const room = d.room || currentRoomNo;
   const since = pfSinceText(d.since);
   const tierObj = d.tier && d.tier.label ? d.tier : null;
-  const streak = Number(d.streak || 0);
-  const nextBox = [7, 14, 21, 28].find(t => !boxMap[String(t)]);
-  const nextLine = nextBox
-    ? (nextBox - streak > 0
-        ? `เช็คอินต่อเนื่อง ${num(streak)} วัน · เช็คอินอีก ${nextBox - streak} วัน ได้กล่อง ${nextBox} วัน`
-        : `เช็คอินต่อเนื่อง ${num(streak)} วัน · เช็คอินวันนี้เพื่อรับกล่อง ${nextBox} วัน`)
-    : `เช็คอินต่อเนื่อง ${num(streak)} วัน · ได้ครบทุกกล่องแล้วรอบนี้`;
-  const tierHtml = tierObj ? `
-    <div class="pf-tier">
-      <div class="pf-tier-top"><b>${esc(tierObj.emoji || '')} ${esc(tierObj.label)}</b></div>
-      <div class="pf-bar"><i style="width:${Math.max(0, Math.min(100, Number(tierObj.progress) || 0))}%"></i></div>
-      <p class="pf-tier-next">${tierObj.nextLabel ? 'ระดับถัดไป ' + esc((tierObj.nextEmoji || '') + ' ' + tierObj.nextLabel).trim() + ' · อีก ' + esc(pfMonthsText(tierObj.monthsLeft)) : 'ระดับสูงสุดแล้ว'}</p>
-      <small>ระดับสมาชิกนับจากระยะเวลาที่เช่า และมีผลต่อโอกาสได้ส่วนลดในกล่องสุ่ม</small>
-      ${tierTableHtml(tierObj.label)}
-    </div>` : '';
+  const tierName = tierObj ? tierObj.label : currentTierLabel;
   const bonus = Number(d.birthday_bonus || 0);
+
+  // บัตรสมาชิก: ส่วนลดรวม + ที่มา + ระดับสมาชิก
+  const parts = [[d.box_discount, 'จากกล่อง'], [d.points, 'แต้มคงเหลือ']];
+  if (bonus > 0) parts.push([bonus, '🎂 โบนัสวันเกิด']);
+  const tierHtml = tierObj ? `
+    <div class="pf-bar"><i style="width:${Math.max(0, Math.min(100, Number(tierObj.progress) || 0))}%"></i></div>
+    <details class="pf-tiers">
+      <summary><span class="pf-tier-next">${tierObj.nextLabel ? 'อีก ' + esc(pfMonthsText(tierObj.monthsLeft)) + ' เลื่อนเป็น ' + esc(tierObj.nextLabel) : 'ระดับสูงสุดแล้ว'}</span><span class="pf-more">ดูทุกระดับ</span></summary>
+      <div class="pf-tier-panel">${tierTableHtml(tierObj.label)}</div>
+    </details>` : '';
+  const cardHtml = `
+    <section class="pf-hero">
+      <div class="pf-head">
+        <div class="pf-name"><b>ห้อง ${esc(room)}</b>${since ? `<small>${esc(since)}</small>` : ''}</div>
+        ${tierName ? `<span class="pf-chip">${esc((tierObj && tierObj.emoji) || '')} ${esc(tierName)}</span>` : ''}
+      </div>
+      <div class="pf-total">
+        <small>ส่วนลดรวมที่ได้รอบนี้</small>
+        <strong>${num(d.total_discount)}<span>บาท</span></strong>
+      </div>
+      <div class="pf-parts">${parts.map(p => `<div><b>${num(p[0])}</b><span>${p[1]}</span></div>`).join('')}</div>
+      ${tierHtml}
+    </section>`;
+
+  // กล่องรอเปิด (เตือนเมื่อใกล้ตัดบิลไม่เกิน 5 วัน)
   const pending = Number(d.pending_boxes || 0);
   const cutDays = (d.cut_days === 0 || d.cut_days > 0) ? Number(d.cut_days) : null;
-  const bdayHtml = bonus > 0
-    ? `<div class="pf-banner bday"><span>🎂</span><span><b>เดือนเกิดของห้องนี้</b> รับโบนัส ${num(bonus)} บาทในบิลรอบนี้</span></div>` : '';
-  const warnHtml = (pending > 0 && cutDays !== null && cutDays <= 5)
-    ? `<div class="pf-banner warn"><span>⏰</span><span><b>มีกล่องรอเปิด ${num(pending)} ใบ</b> ${cutDays === 0 ? 'หมดอายุวันนี้' : 'หมดอายุวันที่ ' + esc(d.cut_day) + ' (อีก ' + cutDays + ' วัน)'}<br><button type="button" class="pf-link" data-pf-close="1">ไปเปิดกล่อง ›</button></span></div>` : '';
+  const warnHtml = (pending > 0 && cutDays !== null && cutDays <= 5) ? `
+    <section class="pf-pending">
+      <div><b>มีกล่องรอเปิด ${num(pending)} ใบ</b><small>${cutDays === 0 ? 'หมดอายุวันนี้' : 'หมดอายุวันที่ ' + esc(d.cut_day) + ' (อีก ' + cutDays + ' วัน)'}</small></div>
+      <button type="button" data-pf-close="1">เปิดเลย</button>
+    </section>` : '';
+
+  // เส้นทางเช็คอิน 7 → 28 วัน
+  const days = [7, 14, 21, 28];
+  const boxMap = {};
+  (d.boxes || []).forEach(b => { boxMap[String(b.tier)] = b; });
+  const streak = Number(d.streak || 0);
+  const nextBox = days.find(t => !boxMap[String(t)]);
+  const nodes = days.map(t => {
+    const b = boxMap[String(t)];
+    if (b && b.opened) return `<div class="pf-dot done"><i>${PF_ICON_CHECK}</i>${t} วัน</div>`;
+    if (b) return `<div class="pf-dot ready"><i>${PF_ICON_GIFT}</i>รอเปิด</div>`;
+    const left = t - streak;
+    return `<div class="pf-dot${t === nextBox ? ' next' : ''}"><i>${t}</i>${left > 0 ? 'อีก ' + num(left) + ' วัน' : t + ' วัน'}</div>`;
+  }).join('');
+  const reached = days.reduce((m, t, i) => boxMap[String(t)] ? i : m, 0);
+  const fill = Math.round(Math.max(reached / 3, Math.min(1, Math.max(0, (streak - 7) / 21))) * 100);
+  const nextLine = nextBox
+    ? (nextBox - streak > 0
+        ? `เช็คอินอีก <b>${num(nextBox - streak)} วัน</b> รับกล่อง ${nextBox} วัน`
+        : `เช็คอินวันนี้เพื่อรับกล่อง ${nextBox} วัน`)
+    : 'ได้ครบทุกกล่องแล้วรอบนี้';
+  const trackHtml = `
+    <section class="pf-box">
+      <div class="pf-box-head"><h3 class="pf-sec">กล่องสุ่มรอบนี้</h3><span class="pf-streak">เช็คอินต่อเนื่อง ${num(streak)} วัน</span></div>
+      <div class="pf-track"><div class="pf-rail"><i style="width:${fill}%"></i></div><div class="pf-dots">${nodes}</div></div>
+      <p class="pf-next">${nextLine}</p>
+    </section>`;
+
   // ตัวช่วยฟรีที่ยังใช้ได้ (มาจากห้องโชคดีตัวช่วย) — ไม่มี = ซ่อนทั้งหัวข้อ
   const vous = Array.isArray(d.vouchers) ? d.vouchers : [];
   const vouHtml = vous.length ? `
-    <h3 class="pf-sec s-vou">ตัวช่วยฟรีของฉัน</h3>
-    <ul class="pf-help pf-vou">${vous.map(v => {
+    <ul class="pf-vou" aria-label="ตัวช่วยฟรีของฉัน">${vous.map(v => {
       const m = HELPER_META[v.helper];
-      return `<li><div class="pf-vou-main"><span>${m ? gradeBadge(m.g).outerHTML : ''}${esc(pfHelperName(v.helper))}</span>${m && m.desc ? `<small>${esc(m.desc)}</small>` : ''}</div><span>หมดอายุ ${esc(thDay(v.expires))}</span></li>`;
+      return `<li>${m ? gradeBadge(m.g).outerHTML : ''}<div class="pf-vou-main"><b>ตัวช่วยฟรี: ${esc(pfHelperName(v.helper))}</b>${m && m.desc ? `<small>${esc(m.desc)}</small>` : ''}</div><span class="pf-exp">หมดอายุ<br>${esc(thDay(v.expires))}</span></li>`;
     }).join('')}</ul>
-    <p class="pf-vou-note">ใช้ได้กับวงล้อส่วนลด</p>` : '';
-  pfBody.innerHTML = `
-    ${bdayHtml}${warnHtml}
-    <div class="pf-head">
-      <div class="pf-av">${esc(d.room || currentRoomNo)}</div>
-      <div class="pf-name"><b>ห้อง ${esc(d.room || currentRoomNo)}</b>${since ? `<small>${esc(since)}</small>` : ''}</div>
-      ${(tierObj ? tierObj.label : currentTierLabel) ? `<span class="pf-chip">สมาชิก ${esc(tierObj ? tierObj.label : currentTierLabel)}</span>` : ''}
-    </div>
-    <div class="pf-total">
-      <small>ส่วนลดรวมที่ได้รอบนี้</small>
-      <strong>${num(d.total_discount)}<span>บาท</span></strong>
-      <em>จากกล่อง ${num(d.box_discount)} + แต้มเช็คอินคงเหลือ ${num(d.points)}${bonus > 0 ? ' + โบนัสวันเกิด ' + num(bonus) : ''}</em>
-    </div>
-    ${tierHtml}
-    <h3 class="pf-sec s-box">กล่องสุ่มรอบนี้</h3>
-    <div class="pf-dots">${dots}</div>
-    <p class="pf-next">${esc(nextLine)}</p>
-    ${vouHtml}
-    <h3 class="pf-sec s-his">ประวัติการเปิดกล่องรอบนี้</h3>
-    ${lines.length ? `<ul class="pf-help">${lines.join('')}</ul>` : '<p class="pf-empty">ยังไม่ได้เปิดกล่องรอบนี้</p>'}
-    <p class="pf-note">แต้มเช็คอินที่ไม่ได้ใช้ยังเป็นส่วนลดบิลตามปกติ กล่องที่ไม่ได้เปิดจะหมดอายุเมื่อตัดบิล</p>
-    <div class="pf-actions"><button type="button" class="btn ghost" id="pfHistory">ดูประวัติการลุ้น</button></div>`;
-  document.getElementById('pfHistory').addEventListener('click', () => { closeProfile(); openHistoryOverlay(); });
+    <p class="pf-vou-note">ตัวช่วยฟรีใช้ได้กับวงล้อส่วนลด</p>` : '';
+
+  // ประวัติการเปิดกล่องรอบนี้
+  const lines = (d.helpers || []).map(h => {
+    const box = /^\d+$/.test(String(h.tier)) ? 'เช็คอิน ' + esc(h.tier) + ' วัน' : 'ชำระบิลตรงเวลา';
+    const tags = [];
+    if (h.helper) tags.push('ตัวช่วย ' + esc(pfHelperName(h.helper)));
+    if (h.respun) tags.push('ลุ้นอีกครั้ง');
+    const amt = Number(h.discount || 0);
+    return `<li><div><b>${box}</b>${tags.length ? `<small>${tags.join(' · ')}</small>` : ''}</div><span>${amt > 0 ? 'ลด ' + num(amt) + ' ฿' : esc(h.prize || '-')}</span></li>`;
+  });
+  const histHtml = `
+    <section class="pf-box">
+      <h3 class="pf-sec">ประวัติการเปิดกล่องรอบนี้</h3>
+      ${lines.length ? `<ul class="pf-hist">${lines.join('')}</ul>` : '<p class="pf-empty">ยังไม่ได้เปิดกล่องรอบนี้</p>'}
+    </section>`;
+
+  pfBody.innerHTML = `${cardHtml}${warnHtml}${trackHtml}${vouHtml}${histHtml}
+    <p class="pf-note">แต้มเช็คอินที่ไม่ได้ใช้ยังเป็นส่วนลดบิลตามปกติ กล่องที่ไม่ได้เปิดจะหมดอายุเมื่อตัดบิล</p>`;
+  pfFoot.hidden = false;
 }
 async function loadProfile() {
   if (pfCache && pfCache.room === currentRoomNo && Date.now() - pfCache.ts < PF_CACHE_MS) { renderProfile(pfCache.data); return; }
@@ -1646,6 +1666,7 @@ async function loadProfile() {
     if (pfOverlay.classList.contains('active')) renderProfile(res.profile);
   } catch (e) {
     if (!pfOverlay.classList.contains('active')) return;
+    pfFoot.hidden = true;
     pfBody.innerHTML = '<div class="h-empty"><p class="h-empty-title">โหลดข้อมูลไม่สำเร็จ</p><p>กรุณาลองอีกครั้ง</p><button class="btn ghost" id="pfRetry" type="button">ลองอีกครั้ง</button></div>';
     document.getElementById('pfRetry').addEventListener('click', loadProfile);
   }
@@ -1668,7 +1689,22 @@ function closeProfile() {
   if (pfLastFocus && pfLastFocus.focus) pfLastFocus.focus();
 }
 cabRoomBadge.addEventListener('click', openProfile);
+document.getElementById('pfHistory').addEventListener('click', () => { closeProfile(); openHistoryOverlay(); });
 document.getElementById('profile-close').addEventListener('click', closeProfile);
+
+// เงื่อนไขการใช้สิทธิ์ (ยุบจากข้อความท้ายหน้า เพื่อคืนพื้นที่ให้วงล้อ)
+const termsSheet = document.getElementById('termsSheet');
+const termsBtn = document.getElementById('termsBtn');
+function setTerms(open) {
+  termsSheet.hidden = !open;
+  document.body.classList.toggle('lock', open);
+  revealCard.inert = open;
+  (open ? document.getElementById('termsClose') : termsBtn).focus();
+}
+termsBtn.addEventListener('click', () => setTerms(true));
+document.getElementById('termsClose').addEventListener('click', () => setTerms(false));
+termsSheet.addEventListener('click', (e) => { if (e.target === termsSheet) setTerms(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !termsSheet.hidden) setTerms(false); });
 pfOverlay.addEventListener('click', (e) => { if (e.target === pfOverlay) closeProfile(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pfOverlay.classList.contains('active')) closeProfile(); });
 
