@@ -281,6 +281,48 @@ function renderStateUI() {
 
 
 // ============================================================
+//  ความคืบหน้าเช็คอิน (หน้า empty) — ต้องการ result.streak + result.totalDiscount จาก backend
+//  ไม่มีค่า = ซ่อนทั้งแผง หน้า empty เหมือนเดิม
+// ============================================================
+const PROG_BOX = [
+  { m: 7,  c1: '#6B97E0', c2: '#3A66B5' },
+  { m: 14, c1: '#F7BE2E', c2: '#CC8A08' },
+  { m: 21, c1: '#A275EA', c2: '#7440C2' },
+  { m: 28, c1: '#EE4D68', c2: '#C21F3E' },
+];
+const PROG_ICON = {
+  done: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  next: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+};
+const progEl = document.getElementById('prog');
+let progState = null;   // { s: เช็คอินต่อเนื่อง(วัน), d: ส่วนลดสะสม(บาท) }
+
+function renderProgress(result) {
+  if (result) {
+    const s = Number(result.streak), d = Number(result.totalDiscount);
+    progState = (Number.isFinite(s) && Number.isFinite(d)) ? { s, d } : null;
+  }
+  if (!progState) { progEl.hidden = true; return; }
+  const { s, d } = progState;
+  const next = PROG_BOX.find(b => b.m > s);
+  let segs = '', nodes = '';
+  PROG_BOX.forEach((b, i) => {
+    const f = Math.max(0, Math.min(1, (s - 7 * i) / 7));
+    const st = b.m <= s ? 'done' : (next && b.m === next.m ? 'next' : 'lock');
+    segs  += `<span class="ps" style="--c1:${b.c1}"><i style="width:${Math.round(f * 100)}%"></i></span>`;
+    nodes += `<div class="pn ${st}" style="--c1:${b.c1};--c2:${b.c2};left:${b.m / 28 * 100}%">`
+           + `<span class="pn-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PROG_ICON[st]}</svg></span>`
+           + `<small>${b.m} วัน</small></div>`;
+  });
+  document.getElementById('progSegs').innerHTML = segs;
+  document.getElementById('progNodes').innerHTML = nodes;
+  document.getElementById('progDays').textContent = s;
+  document.getElementById('progDisc').textContent = Math.round(d).toLocaleString('th-TH');
+  progEl.hidden = false;
+}
+
+// ============================================================
 //  ตัวช่วยก่อนลุ้น (จ่ายด้วยแต้มเช็คอิน) — เลือกได้ 1 ตัวต่อกล่อง ฝั่ง backend ตัดสินราคา/สิทธิ์/แต้มทั้งหมด
 //  ฝั่งนี้แค่ถามตัวเลือก (helperInfo) แล้วส่งชื่อตัวช่วยไปพร้อมคำขอเปิดกล่อง (openLootBox + helper)
 // ============================================================
@@ -1279,6 +1321,7 @@ async function startRound() {
     delete lootTokens[milestone];
     adoptNextHelper();   // กล่องใบถัดไป (ถ้ามี): ใช้ข้อมูลที่ดึงรอไว้แล้วตั้งแต่ backend ตอบ (ไม่มี = ดึงใหม่)
     lastOpen = { milestone, token, amount: Number(outcome.result.discount_amount) || 0 };
+    if (progState) { progState.d += lastOpen.amount; renderProgress(); }
     updateStockCount();
     clearCacheSnapshot();   // กันหน้าเปิดรอบหน้าโชว์สิทธิ์เก่าที่เพิ่งใช้ไป
     busy = false;
@@ -1413,6 +1456,7 @@ function applyRoomData(result) {
     }
   }
 
+  renderProgress(result);
   updateStockCount();
 }
 

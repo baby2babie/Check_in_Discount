@@ -217,6 +217,31 @@ body.lock{ overflow:hidden; }
 
 .app[data-state="error"] .stage{ opacity:.5; transition:opacity .3s ease; }
 .app[data-state="empty"] .wheel-shell{ opacity:.2; }
+
+/* ความคืบหน้าเช็คอิน (หน้า empty) — อยู่ใน .board แต่นอก .wheel-shell จึงไม่จางตามวงล้อ */
+.prog{ display:none; position:absolute; left:7%; right:7%; top:50%; transform:translateY(-50%);
+  z-index:2; flex-direction:column; gap:14px; text-align:center; pointer-events:none; }
+.app[data-state="empty"] .prog:not([hidden]){ display:flex; }
+.prog-line{ margin:0; font-size:14px; color:var(--ink); }
+.prog-line b{ font-size:28px; font-weight:500; line-height:1.2; color:var(--amt-2); vertical-align:-2px; }
+.prog-track{ position:relative; height:62px; margin:0 20px 0 6px; }
+.prog-segs{ position:absolute; left:0; right:0; top:14px; height:8px; display:flex; gap:3px; }
+.ps{ flex:1; border-radius:4px; overflow:hidden; background:color-mix(in srgb, var(--c1) 22%, transparent); }
+.ps i{ display:block; height:100%; background:var(--c1); }
+.pn{ position:absolute; top:0; width:40px; transform:translateX(-50%); text-align:center; }
+.pn-ic{ display:flex; align-items:center; justify-content:center; width:36px; height:36px;
+  margin:0 auto; border-radius:50%; box-sizing:border-box; }
+.pn small{ display:block; margin-top:4px; font-size:11px; color:var(--ink-2); }
+.pn.done .pn-ic{ background:var(--c2); border:2px solid var(--c2); color:#fff;
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--c1) 33%, transparent); }
+.pn.next .pn-ic{ background:#fff; border:3px solid var(--c1); color:var(--c2);
+  box-shadow:0 0 0 4px color-mix(in srgb, var(--c1) 27%, transparent); }
+.pn.lock .pn-ic{ background:color-mix(in srgb, var(--c1) 38%, #fff);
+  border:1px solid color-mix(in srgb, var(--c1) 60%, transparent); color:var(--c2); }
+.pn.done small, .pn.next small{ color:var(--c2); font-weight:500; }
+.prog-disc{ display:flex; justify-content:space-between; align-items:baseline; padding-top:10px;
+  border-top:.5px solid var(--tier-line); font-size:13px; color:var(--ink-2); }
+.prog-disc b{ font-size:22px; font-weight:500; color:var(--amt-2); }
 /* ตอนเฉลยรางวัล: ซ่อนวงล้อ แล้วใช้แสงสีธีมหลังตั๋วแทน (ป้ายไม่ได้อยู่ใน .wheel-shell จึงไม่จางตาม) */
 .app[data-state="result"] .wheel-shell{ opacity:0; transform:scale(.78); }   /* วงล้อย่อเล็กลงพร้อมจางหาย ตั๋วเด้งขึ้นมาแทนที่ตรงกลาง */
 .board::before{                                          /* แสงเรืองหลังตั๋ว สีตาม --tier ของผู้เช่า */
