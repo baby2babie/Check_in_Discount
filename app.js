@@ -298,6 +298,7 @@ const HELPER_META = {
   crown: { name: 'CROWN TOUCH', g: 'A+', short: 'CROWN', desc: 'ดันส่วนลดที่ได้ขึ้นอีก 1 ระดับของกล่อง' },
   wind:  { name: 'SECOND WIND', g: 'A', short: 'SECOND WIND', desc: 'ถ้าได้ส่วนลดต่ำกว่าค่ากลางของกล่อง ดันขึ้นมาเท่าค่ากลาง' },
   allin: { name: 'ALL-IN', g: 'B', short: 'ALL-IN', desc: 'วัดใจ 50/50 ได้ส่วนลดต่ำสุดหรือสูงสุดของกล่อง' },
+  x2:    { name: 'X2', g: 'SSS', short: 'X2', desc: 'คูณส่วนลดที่ได้เป็น 2 เท่า (ใช้ได้รอบละ 1 ครั้ง)' },
   royal: { name: 'ROYAL DRAW', g: 'SS', short: 'ROYAL', desc: 'ลุ้น 30% ได้ส่วนลดสูงสุดของกล่อง ถ้าไม่ได้ ก็ไม่ต่ำกว่าค่ากลางของกล่อง' },
   lift:  { name: 'LIFT', g: 'C+', short: 'LIFT', desc: 'ถ้าได้ส่วนลด 2 ระดับล่างของกล่อง ดันขึ้น 1 ระดับ' },
   mystery:  { name: 'MYSTERY', g: '?',  short: 'MYSTERY',  desc: 'สุ่มตัวช่วยให้เอง 1 ตัว (เกรด C ถึง S)' }
@@ -406,6 +407,8 @@ function setHelperHint(res, fromMilestone) {
   } else if (res.helper_used === 'up') {
     const n = NEXT_BOX[fromMilestone];
     if (n) pendingHint = `UPGRADE ลุ้นด้วยรางวัลของกล่อง ${n} วัน`;
+  } else if (res.helper_used === 'x2' && res.draws) {
+    pendingHint = `X2 วงล้อได้ ${Number(res.draws)} บาท คูณ 2 เป็น ${amt} บาท`;
   } else if (res.helper_used === 'vip') {
     pendingHint = 'LEGEND TOUCH ลุ้นด้วยสิทธิ์ระดับ Legend';
   } else if (res.helper_used === 'comeback') {
@@ -484,7 +487,7 @@ function gradeBadge(g) {
 (function fillHelperInfo() {
   const ul = document.getElementById('hsInfoList');
   if (!ul) return;
-  const GR_ORDER = ['SS', 'S', 'A+', 'A', 'B+', 'B', 'C+', 'C', '?'];   // เรียงตารางตามเกรด
+  const GR_ORDER = ['SSS', 'SS', 'S', 'A+', 'A', 'B+', 'B', 'C+', 'C', '?'];   // เรียงตารางตามเกรด
   Object.keys(HELPER_META).sort((x, y) => GR_ORDER.indexOf(HELPER_META[x].g) - GR_ORDER.indexOf(HELPER_META[y].g)).forEach((k) => {
     const li = document.createElement('li');
     li.appendChild(gradeBadge(HELPER_META[k].g));
@@ -1095,7 +1098,8 @@ async function playRound(milestone, requestOpen, spinText, respinToken) {
     ? callGAS('respinInfo', { token: respinToken }, 8000).catch(() => null)
     : null;
   setPhase(2);
-  await landOnAmount(amount);
+  // X2: วงล้อหยุดที่ช่องเดิม (ค่าก่อนคูณอยู่ใน draws) แต่ตั๋วโชว์ตัวเลขหลังคูณ
+  await landOnAmount(result.helper_used === 'x2' && Number(result.draws) > 0 ? Number(result.draws) : amount);
 
   await wait(500); // ให้วงล้อนิ่งสนิทและเห็นช่องที่หยุดสักครู่ แล้วขึ้นตั๋วเลย (ตัดแฟลชหน้าจอออกแล้ว)
 
