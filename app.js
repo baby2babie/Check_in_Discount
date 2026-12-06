@@ -276,6 +276,7 @@ function renderStateUI() {
     setTitle('ขณะนี้ไม่มีสิทธิ์ลุ้นรางวัล');
     setHint('สิทธิ์ใหม่จะปรากฏเมื่อเช็คอินครบตามเกณฑ์ หรือชำระบิลตรงเวลา');
     showEmptySlots();
+    ensureProgress();
   }
 }
 
@@ -297,13 +298,39 @@ const PROG_ICON = {
 };
 const progEl = document.getElementById('prog');
 let progState = null;   // { s: เช็คอินต่อเนื่อง(วัน), d: ส่วนลดสะสม(บาท) }
+let progStale = false;  // true = เพิ่งเปิดกล่อง ตัวเลขที่โชว์เป็นค่าประมาณ ต้องดึงค่าจริงมาแทน
+let progFetching = false;
+
+// ถ้า backend ยังไม่แนบ streak/totalDiscount มากับข้อมูลกล่อง → ดึงจาก profileInfo (action เดิม) ตอนเข้าหน้า empty
+async function ensureProgress() {
+  if (new URLSearchParams(location.search).has('mockprog')) return;
+  if ((progState && !progStale) || progFetching || !currentRoomNo) return;
+  progFetching = true;
+  try {
+    let p = (pfCache && pfCache.room === currentRoomNo && Date.now() - pfCache.ts < PF_CACHE_MS) ? pfCache.data : null;
+    if (!p) {
+      const res = await callGAS('profileInfo', { roomNo: currentRoomNo });
+      if (res && res.success && res.profile) { p = res.profile; pfCache = { room: currentRoomNo, ts: Date.now(), data: p }; }
+    }
+    if (p) {
+      const s = Number(p.streak), d = Number(p.total_discount);
+      if (Number.isFinite(s) && Number.isFinite(d)) {
+        progState = { s, d }; progStale = false;
+        if (revealCard.dataset.state === 'empty') renderProgress();
+      }
+    }
+  } catch (e) {} finally { progFetching = false; }
+}
 
 function renderProgress(result) {
+  // โหมดทดสอบก่อน GAS พร้อม: เปิดหน้าด้วย ?mockprog=11,1250 (streak,ส่วนลดสะสม) — ลบ 3 บรรทัดนี้ได้เมื่อ backend ส่งค่าจริงแล้ว
+  const mp = new URLSearchParams(location.search).get('mockprog');
+  if (mp && result) { const [ms, md] = mp.split(',').map(Number); result = Object.assign({}, result, { streak: ms, totalDiscount: md }); }
   if (result) {
     const s = Number(result.streak), d = Number(result.totalDiscount);
-    progState = (Number.isFinite(s) && Number.isFinite(d)) ? { s, d } : null;
+    if (Number.isFinite(s) && Number.isFinite(d)) { progState = { s, d }; progStale = false; }
   }
-  if (!progState) { progEl.hidden = true; return; }
+  if (!progState) { progEl.hidden = true; revealCard.classList.remove('has-prog'); return; }
   const { s, d } = progState;
   const next = PROG_BOX.find(b => b.m > s);
   let segs = '', nodes = '';
@@ -320,6 +347,7 @@ function renderProgress(result) {
   document.getElementById('progDays').textContent = s;
   document.getElementById('progDisc').textContent = Math.round(d).toLocaleString('th-TH');
   progEl.hidden = false;
+  revealCard.classList.add('has-prog');
 }
 
 // ============================================================
@@ -1321,6 +1349,7 @@ async function startRound() {
     delete lootTokens[milestone];
     adoptNextHelper();   // กล่องใบถัดไป (ถ้ามี): ใช้ข้อมูลที่ดึงรอไว้แล้วตั้งแต่ backend ตอบ (ไม่มี = ดึงใหม่)
     lastOpen = { milestone, token, amount: Number(outcome.result.discount_amount) || 0 };
+    progStale = true;
     if (progState) { progState.d += lastOpen.amount; renderProgress(); }
     updateStockCount();
     clearCacheSnapshot();   // กันหน้าเปิดรอบหน้าโชว์สิทธิ์เก่าที่เพิ่งใช้ไป
