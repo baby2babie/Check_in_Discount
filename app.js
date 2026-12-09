@@ -1606,6 +1606,27 @@ function tierTableHtml(cur) {
     `</ul><p>นับจากวันที่เริ่มสัญญาเช่าถึงปัจจุบัน</p></details>`;
 }
 
+// ── ตัวติดตามความคืบหน้ากล่อง 7/14/21/28 วัน (ใช้ร่วมกันทั้งหน้าไม่มีกล่องและหน้าโปรไฟล์) ──
+// boxMap = { '7': {opened:bool}, ... } · สถานะ: done เปิดแล้ว · ready มีกล่องรอเปิด · next กล่องถัดไป · lock ยังไม่ถึง
+function progressTrackHtml(streak, boxMap) {
+  const days = [7, 14, 21, 28];
+  const s = Math.max(0, Number(streak || 0));
+  const p = Math.min(s, 28) / 28 * 100;
+  const ico = (n) => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`;
+  let nextSet = false;
+  const nodes = days.map(t => {
+    const b = boxMap[String(t)];
+    let cls, ic, sb = '';
+    if (b && b.opened) { cls = 'done'; ic = 'ck'; sb = 'เปิดแล้ว'; }
+    else if (b) { cls = 'ready'; ic = 'gift'; sb = 'รอเปิด'; }
+    else if (!nextSet) { cls = 'next'; ic = 'gift'; sb = t - s > 0 ? 'อีก ' + (t - s) + ' วัน' : 'วันนี้'; nextSet = true; }
+    else { cls = 'lock'; ic = 'lock'; }
+    return `<div class="trk-nd ${cls}" data-t="${t}" style="left:${t / 28 * 100}%"><div class="c">${ico(ic)}</div><div class="lb">${t} วัน</div><div class="sb">${sb}</div></div>`;
+  }).join('');
+  const near = days.some(t => Math.abs(t / 28 * 100 - p) < 9);
+  const pin = (s > 0 && s < 28 && !near) ? `<span class="trk-pin" style="--p:${p}%">วันที่ ${s}</span>` : '';
+  return `<div class="trk" style="--p:${p}%"><div class="trk-line"></div><div class="trk-fill"></div><span class="trk-start"></span>${pin}${nodes}</div>`;
+}
 // ── การ์ดความคืบหน้าตอนไม่มีกล่องให้กด (ข้อมูลชุดเดียวกับหน้าโปรไฟล์) ──
 function renderEmptyCard(d) {
   const num = (n) => Number(n || 0).toLocaleString('th-TH');
@@ -1613,13 +1634,6 @@ function renderEmptyCard(d) {
   (d.boxes || []).forEach(b => { boxMap[String(b.tier)] = b; });
   const streak = Math.max(0, Number(d.streak || 0));
   const nextBox = [7, 14, 21, 28].find(t => !boxMap[String(t)]);
-  const nodes = [7, 14, 21, 28].map(t => {
-    const b = boxMap[String(t)];
-    if (b && b.opened) return `<div class="ec-node done"><i>✓</i>${t} วัน</div>`;
-    return `<div class="ec-node${t === nextBox ? ' next' : ''}"><i>${t}</i>${t} วัน</div>`;
-  }).join('');
-  const x = streak >= 7 ? 12.5 + Math.min(streak - 7, 21) / 21 * 75 : streak / 7 * 12.5;   // 7/14/21/28 วัน = กึ่งกลางช่อง 1-4
-  const fillW = Math.max(0, Math.min(75, x - 12.5));
   const nextLine = nextBox
     ? (nextBox - streak > 0 ? `เช็คอินอีก <b>${nextBox - streak} วัน</b> ได้กล่อง ${nextBox} วัน` : `เช็คอินวันนี้เพื่อรับกล่อง <b>${nextBox} วัน</b>`)
     : 'ได้ครบทุกกล่องแล้วรอบนี้';
@@ -1627,7 +1641,7 @@ function renderEmptyCard(d) {
   emptyCard.innerHTML = `
     <div class="ec-label">เช็คอินต่อเนื่อง</div>
     <div class="ec-streak">${num(streak)}<span>วัน</span></div>
-    <div class="ec-track"><div class="ec-fill" style="width:${fillW}%"></div>${nodes}</div>
+    ${progressTrackHtml(streak, boxMap)}
     <p class="ec-next">${nextLine}</p>
     <div class="ec-total">
       <small>ส่วนลดสะสมรอบนี้</small>
@@ -1688,12 +1702,6 @@ function renderProfile(d) {
   const num = (n) => Number(n || 0).toLocaleString('th-TH');
   const boxMap = {};
   (d.boxes || []).forEach(b => { boxMap[String(b.tier)] = b; });
-  const dots = [7, 14, 21, 28].map(t => {
-    const b = boxMap[String(t)];
-    if (b && b.opened) return `<div class="pf-dot done"><i>✓</i>${t} วัน</div>`;
-    if (b) return `<div class="pf-dot ready"><i>${t}</i>รอเปิด</div>`;
-    return `<div class="pf-dot"><i>${t}</i>${t} วัน</div>`;
-  }).join('');
   const lines = [];
   (d.helpers || []).forEach(h => {
     const box = /^\d+$/.test(String(h.tier)) ? 'เช็คอิน ' + esc(h.tier) + ' วัน' : 'ชำระบิลตรงเวลา';
@@ -1750,7 +1758,7 @@ function renderProfile(d) {
     </div>
     ${tierHtml}
     <h3 class="pf-sec s-box">กล่องสุ่มรอบนี้</h3>
-    <div class="pf-dots">${dots}</div>
+    ${progressTrackHtml(Number(d.streak || 0), boxMap)}
     <p class="pf-next">${esc(nextLine)}</p>
     ${vouHtml}
     <h3 class="pf-sec s-his">ประวัติการเปิดกล่องรอบนี้</h3>

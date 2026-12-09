@@ -868,14 +868,9 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 .pf-banner.warn{ background:#FFF7ED; color:#9A3412; border:1px solid #FED7AA; }
 .pf-link{ background:none; border:0; padding:0; margin:2px 0 0; font:inherit; font-weight:600; color:inherit; text-decoration:underline; cursor:pointer; }
 .pf-sec{ margin:16px 0 8px; font-size:13px; font-weight:600; }
-.pf-dots{ display:flex; gap:6px; }
-.pf-dot{ flex:1; text-align:center; font-size:11px; color:var(--ink-2); }
-.pf-dot i{
   display:grid; place-items:center; width:32px; height:32px; margin:0 auto 4px;
   border-radius:50%; font-style:normal; font-size:12px; background:#E5E7EB; color:#9CA3AF;
 }
-.pf-dot.done i{ background:var(--ok); color:#fff; }
-.pf-dot.ready i{ background:#fff; border:2px solid var(--tier); color:var(--tier-ink); }
 .pf-help{ list-style:none; margin:0; padding:0; }
 .pf-help li{ display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line-2); font-size:13px; }
 .pf-help li span:last-child{ color:var(--ink-2); white-space:nowrap; }
@@ -889,8 +884,6 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 .pf-sec.s-box{ --sec:#E0A526; }
 .pf-sec.s-vou{ --sec:#2E9E75; color:#065F46; }
 .pf-sec.s-his{ --sec:#C8202E; }
-.pf-dot.done i{ background:linear-gradient(145deg,#F6D77C,#E0A526); color:#5A3A00; }
-.pf-dot.ready i{ border-color:#E0A526; color:#A87A1E; }
 .pf-vou{ background:#ECFDF5; border:1px solid #A7F3D0; border-radius:12px; padding:2px 12px; }
 .pf-vou li{ align-items:flex-start; border-bottom-color:#CDEFE0; }
 .pf-vou li:last-child{ border-bottom:0; }
@@ -1121,7 +1114,10 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 .hs-opt.vou{ border-color:#E8B94A; background:linear-gradient(135deg,#FFF9E8,#FFF1CC); }
 .hs-opt.vou .hs-price{ color:#1F8A4C; }
 .hs-opt.vou.sel{ border-color:#B3121F; box-shadow:0 0 0 1px #B3121F inset; background:linear-gradient(135deg,#FFF9E8,#FFF1CC); }
-.hs-opt .hs-exp{ display:block; margin-top:2px; font-size:11.5px; line-height:1.4; color:#B45309; font-weight:600; }
+.hs-opt .hs-exp{ display:block; margin-top:2px; font-size:11.5px; line-height:1.4; color:#047857; font-weight:600; }
+.hs-opt .hs-exp.soon{ color:#B45309; }
+.pf-vou-src{ color:#047857; font-weight:600; }
+.pf-vou-soon{ color:#B45309; font-weight:700; }
 
 /* ลำโพงตอนเปิดเพลง: สีเข้มของระดับสมาชิกจมหายบนพื้นธีมเทศกาลสีเข้ม → ใช้สีสว่างแทน */
 html[data-fest="loykrathong"] #btn-music[aria-pressed="true"], html[data-fest="christmas"] #btn-music[aria-pressed="true"]{ color:#FFF3C9; }
@@ -1147,19 +1143,10 @@ html[data-fest="christmas"] .empty-card, html[data-fest="loykrathong"] .empty-ca
 .empty-card .ec-label{ font-size:13px; font-weight:500; color:var(--ec-sub); letter-spacing:.02em; }
 .empty-card .ec-streak{ font-size:56px; font-weight:700; line-height:1.02; color:var(--ec-main); font-variant-numeric:tabular-nums; }
 .empty-card .ec-streak span{ font-size:18px; font-weight:600; margin-left:5px; color:var(--ec-text); }
-.ec-track{ position:relative; display:grid; grid-template-columns:repeat(4,1fr); margin:6px 2px 0; }
-.ec-track::before, .ec-fill{ content:""; position:absolute; top:17px; left:12.5%; height:4px; border-radius:2px; }
-.ec-track::before{ width:75%; background:var(--ec-ring); opacity:.55; }
-.ec-fill{ background:linear-gradient(90deg,#FFD76A,#F2A81D); z-index:0; transition:width .6s ease; box-shadow:0 0 8px rgba(255,200,60,.7); }
-.ec-node{ position:relative; z-index:1; font-size:12px; color:var(--ec-sub); }
-.ec-node i{
   display:grid; place-items:center; width:38px; height:38px; margin:0 auto 4px; border-radius:50%;
   font-style:normal; font-size:15px; font-weight:700; color:var(--ec-text);
   background:rgba(255,255,255,.12); border:2px solid var(--ec-ring); text-shadow:none;
 }
-.ec-node.done i{ background:linear-gradient(145deg,#FFE9A0,#F2A81D); border-color:#FFF3C9; color:#5A3A00; box-shadow:0 0 12px rgba(255,200,60,.65); }
-.ec-node.next i{ border-color:var(--ec-next); color:var(--ec-text); background:rgba(255,255,255,.18); box-shadow:0 0 0 4px color-mix(in srgb, var(--ec-next) 28%, transparent), 0 0 14px color-mix(in srgb, var(--ec-next) 55%, transparent); }
-.ec-node.next{ color:var(--ec-next); font-weight:700; }
 .ec-next{ font-size:15px; color:var(--ec-text); line-height:1.5; margin:4px 0 0; }
 .ec-next b{ color:var(--ec-main); font-size:17px; }
 .ec-total{ margin-top:6px; padding-top:10px; border-top:1px solid var(--ec-line); }
@@ -1169,3 +1156,32 @@ html[data-fest="christmas"] .empty-card, html[data-fest="loykrathong"] .empty-ca
 .ec-total em{ display:block; font-style:normal; font-size:12px; color:var(--ec-sub); }
 .ec-more{ margin-top:2px; font-size:12px; color:var(--ec-sub); opacity:.9; }
 .app[data-state="empty"].has-card .wheel-hub{ opacity:0; }   /* ซ่อนตัวเลข "สิทธิ์คงเหลือ" กลางวงล้อ ไม่ให้ซ้อนกับข้อมูลที่ลอยทับ */
+
+/* ============================================================
+   TRACKER — ตัวติดตามความคืบหน้ากล่อง (ใช้ร่วมกัน: .empty-card และหน้าโปรไฟล์)
+   สีตัวอักษรอิงตัวแปรของที่ที่วางอยู่ (--ec-* ในการ์ดว่าง · --ink ในโปรไฟล์)
+   ============================================================ */
+.trk{ position:relative; height:104px; margin:8px 20px 0 6px; --t-text:var(--ec-text,var(--ink)); --t-sub:var(--ec-sub,var(--ink-2)); --t-rail:var(--ec-ring,rgba(43,26,26,.16)); --t-next:var(--ec-next,#C2182B); }
+.trk-line, .trk-fill{ position:absolute; left:0; top:46px; height:5px; border-radius:5px; }
+.trk-line{ right:0; background:var(--t-rail); opacity:.55; }
+.trk-fill{ width:var(--p); background:linear-gradient(90deg,#FFD76A,#F2A81D); box-shadow:0 0 8px rgba(255,200,60,.6); z-index:1; transition:width .6s ease; }
+.trk-start{ position:absolute; left:-3px; top:44px; width:9px; height:9px; border-radius:50%; background:#F2A81D; z-index:2; }
+.trk-pin{ position:absolute; top:0; left:var(--p); transform:translateX(-50%); z-index:4; background:#2B1A1A; color:#fff; font-size:11px; font-weight:600; line-height:1; padding:4px 8px; border-radius:999px; white-space:nowrap; text-shadow:none; }
+.trk-pin::after{ content:""; position:absolute; left:50%; bottom:-4px; width:8px; height:8px; background:#2B1A1A; transform:translateX(-50%) rotate(45deg); }
+.trk-nd{ position:absolute; top:28px; transform:translateX(-50%); width:72px; text-align:center; z-index:3; --ac:#5F7FB0; --sf:#EAF0F8; }
+.trk-nd[data-t="14"]{ --ac:#C99211; --sf:#FFF4D6; }
+.trk-nd[data-t="21"]{ --ac:#8A66DB; --sf:#F0EAFB; }
+.trk-nd[data-t="28"]{ --ac:#D2455A; --sf:#FDE8EB; }
+.trk-nd .c{ width:40px; height:40px; border-radius:50%; margin:0 auto; display:grid; place-items:center; background:var(--sf); color:var(--ac); border:2px solid transparent; text-shadow:none; }
+.trk-nd .c svg{ width:20px; height:20px; }
+.trk-nd .lb{ margin-top:6px; font-size:12px; font-weight:600; line-height:1.2; color:var(--t-text); }
+.trk-nd .sb{ margin-top:1px; font-size:10.5px; line-height:1.3; color:var(--t-sub); white-space:nowrap; min-height:14px; }
+.trk-nd.done .c{ background:linear-gradient(145deg,#FFE9A0,#F2A81D); border-color:#FFF3C9; color:#5A3A00; box-shadow:0 0 12px rgba(255,200,60,.55); }
+.trk-nd.done .sb{ color:#8A6212; }
+.trk-nd.ready .c{ background:#fff; border-color:#E0A526; color:#A87A1E; animation:trkPulse 1.8s ease-out infinite; }
+.trk-nd.ready .lb, .trk-nd.ready .sb{ color:#A87A1E; font-weight:700; }
+.trk-nd.next .c{ background:#fff; border:2px dashed var(--ac); box-shadow:0 0 0 4px color-mix(in srgb, var(--ac) 22%, transparent); }
+.trk-nd.next .lb, .trk-nd.next .sb{ color:var(--t-next); font-weight:700; }
+@keyframes trkPulse{ 0%{ box-shadow:0 0 0 0 rgba(224,165,38,.55); } 70%{ box-shadow:0 0 0 9px rgba(224,165,38,0); } 100%{ box-shadow:0 0 0 0 rgba(224,165,38,0); } }
+@media (prefers-reduced-motion:reduce){ .trk-nd.ready .c{ animation:none; } .trk-fill{ transition:none; } }
+html[data-fest="christmas"] .empty-card .trk-nd.lock .c, html[data-fest="loykrathong"] .empty-card .trk-nd.lock .c{ background:rgba(255,255,255,.88); }
