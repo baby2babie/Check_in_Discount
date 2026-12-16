@@ -63,14 +63,18 @@ function applyTier(tierLabel) {
   if (wheelCtx && wheelValues.length) drawWheel();
 }
 
-// ตัวเลขล่อ (decoy) โชว์บนวงล้อระหว่างหมุน — คือชุดค่า discount_amount ที่ไม่ซ้ำกันทั้งหมดจากชีท LOOT_BOX จริง
-// (LOOT_BOX v5: 5 รางวัลต่อกล่อง + กล่อง PAID + Jackpot รวมค่าที่ไม่ซ้ำ 12 ค่า = จำนวนช่องบนวงล้อพอดี)
-// การันตีว่ารางวัลจริงที่ backend ส่งมาตอนจบจะเป็นหนึ่งในค่านี้เสมอ — ค่าสูงสุดจะเป็นช่องสีทองโดยอัตโนมัติ
-// แก้ตารางรางวัลแล้วมีค่าใหม่ → เพิ่มค่านั้นในรายการนี้ด้วย (ค่านอกรายการยังโชว์ได้ตอนวงล้อหยุด แต่ไม่ถูกแสดงตอนหมุน)
-// เปิดใช้ Jackpot: เพิ่ม 100 ต่อท้ายรายการ (ต้องเพิ่มแถวในชีท LOOT_BOX + รัน SQL ก่อน)
+// หน้าวงล้อแยกตามกล่อง: ทุกช่อง = รางวัลจริงของกล่องนั้น (ไม่มีตัวล่อ) กล่องละ 12 ช่อง
+// รางวัลธรรมดาซ้ำ 2 ช่อง · รางวัลหายาก/Jackpot ช่องเดียว (ตรงกับโอกาสจริง) · ช่องสีทอง = ค่าสูงสุดของหน้านั้น
+// กล่อง PAID มี 100 = Jackpot (สุ่มในฟังก์ชัน open_loot_box) · แก้ตาราง loot_box แล้วต้องแก้รายการนี้ให้ตรงด้วย
 const JACKPOT_AMOUNT = 100;
-const CAPSULE_NUMBERS = [5, 7, 8, 10, 12, 15, 18, 20, 25, 30, 50, 100];
-const N_CAPS = 12;
+const BOX_FACES = {
+  '7':    [5, 5, 7, 7, 10, 10, 12, 12, 15, 15, 18, 20],
+  '14':   [5, 5, 8, 8, 10, 10, 15, 15, 20, 20, 25, 30],
+  '21':   [10, 10, 12, 12, 15, 15, 18, 18, 20, 20, 25, 35],
+  '28':   [10, 10, 15, 15, 20, 20, 25, 25, 30, 30, 40, 50],
+  'PAID': [10, 10, 15, 15, 20, 20, 20, 30, 30, 40, 50, 100]
+};
+const faceFor = key => BOX_FACES[String(key)] || BOX_FACES['7'];
 
 // ============================================================
 //  CACHE (sessionStorage) — stale-while-revalidate
@@ -680,6 +684,27 @@ function spawnGoldShower() {
   wave(34); setTimeout(() => wave(26), 700); setTimeout(() => wave(20), 1500);
 }
 
+// รางวัลหายากของกล่อง (2 ช่องสูงสุดที่ไม่ใช่ Jackpot): ฝนทอง 1 ระลอกเบาๆ เพิ่มจากกระดาษสี — ตั๋ว/ข้อความเหมือนเดิม
+function spawnRareShower() {
+  if (REDUCED_MOTION) return;
+  for (let i = 0; i < 18; i++) {
+    const p = document.createElement('div');
+    p.className = 'confetti-piece gold' + (Math.random() < 0.3 ? ' star' : '');
+    const s = 6 + Math.random() * 5;
+    p.style.width = s + 'px'; p.style.height = s + 'px';
+    p.style.left = (Math.random() * 100) + 'vw';
+    p.style.animationDuration = (2.4 + Math.random() * 1.4) + 's';
+    p.style.animationDelay = (Math.random() * 0.6) + 's';
+    confettiLayer.appendChild(p);
+    setTimeout(() => p.remove(), 5000);
+  }
+}
+// รางวัลหายาก = รางวัลฐาน (ก่อนคูณ) เป็น 2 ค่าสูงสุดของหน้าวงล้อที่ได้ (ไม่นับ Jackpot)
+function isRarePrize(faceKey, base) {
+  const vals = [...new Set(faceFor(faceKey))].filter(v => v < JACKPOT_AMOUNT).sort((a, b) => b - a);
+  return vals.slice(0, 2).includes(Number(base));
+}
+
 // ตัวเลขนับขึ้นจาก 0 ตอนเฉลย
 function countUp(el, to, dur = 900) {
   if (REDUCED_MOTION || to <= 0) { el.textContent = to; return; }
@@ -697,9 +722,10 @@ function countUp(el, to, dur = 900) {
 //  SUSPENSE REVEAL — วงล้อเปิดคูปอง
 //  1 รอบ = 1 กล่อง (stock[0]) — ยิง openLootBox จริง "ตอนผู้เล่นกดหมุน" (ไม่ใช่ตอนกดเริ่ม)
 //  ถ้าผู้เล่นยังไม่กดหมุน/ปิดหน้าไปก่อน คูปองจะยังไม่ถูกใช้ กลับมาเล่นใหม่ได้
-//  ตัวเลขบนวงล้อระหว่างหมุนเป็นแค่ตัวล่อ (CAPSULE_NUMBERS) รางวัลจริงเฉลยจาก backend ตอนวงล้อหยุดเท่านั้น
+//  ตัวเลขบนวงล้อคือรางวัลจริงของกล่องนั้น (BOX_FACES) ผลที่ได้จริงเฉลยจาก backend ตอนวงล้อหยุดเท่านั้น
 // ============================================================
-let wheelValues = [];       // ตัวเลขล่อ 12 ค่าที่สับตำแหน่งไว้บนวงล้อรอบนี้
+let wheelValues = [];       // รางวัลจริง 12 ช่องของกล่องรอบนี้ สับตำแหน่งไว้บนวงล้อ
+let wheelFaceKey = null;    // กล่องที่หน้าวงล้อปัจจุบันเป็นของ
 let wheelRotation = 0;      // มุมหมุนปัจจุบัน (เรเดียน)
 let wheelSize = 0;          // ขนาดจริง (css px) ของ canvas — คำนวณใหม่จาก .board ผ่าน layoutWheel()
 let wheelLoopHandle = null; // requestAnimationFrame handle ของช่วงหมุนวนไม่ทราบผล
@@ -996,15 +1022,25 @@ if (!REDUCED_MOTION) {
 }
 
 // สับตัวเลขล่อใหม่ 1 ชุดสำหรับรอบนี้ — ใช้ทั้งพรีวิวตอน idle และตอนเริ่มเล่นจริง
-function buildWheelValues() {
-  wheelValues = shuffleArray([...CAPSULE_NUMBERS]);
+// สับแล้วจัดให้เลขซ้ำไม่อยู่ติดกัน (รวมช่องแรก-ช่องสุดท้ายที่ต่อวง)
+function shuffleSpaced(arr) {
+  for (let t = 0; t < 200; t++) {
+    const a = shuffleArray([...arr]);
+    if (a.every((v, i) => v !== a[(i + 1) % a.length])) return a;
+  }
+  return shuffleArray([...arr]);
+}
+function buildWheelValues(key) {
+  wheelFaceKey = BOX_FACES[String(key)] ? String(key) : '7';
+  wheelValues = shuffleSpaced(faceFor(wheelFaceKey));
   wheelRotation = 0;
   layoutWheel();
   drawWheel();
 }
 
 function buildIdlePreview() {
-  if (!wheelValues.length) { buildWheelValues(); return; }
+  const want = stock && stock.length ? String(stock[0]) : null;
+  if (!wheelValues.length || (want && BOX_FACES[want] && want !== wheelFaceKey)) { buildWheelValues(want); return; }
   layoutWheel();
   drawWheel();
 }
@@ -1047,11 +1083,27 @@ async function spinWhileWaiting(apiPromise) {
 // เมื่อรู้ผลจริงแล้ว — ชะลอจากความเร็วปัจจุบันไปหยุดที่ช่องตรงกับรางวัลจริง
 // ใช้ cubic ease-out: ความเร็วเริ่มต้น = v0 พอดี (ต่อเนื่องจากช่วงหมุนวน) แล้วค่อยๆ ช้าลงจนหยุด
 // ระยะทาง delta ถูกบังคับให้ไม่น้อยกว่า v0 x DECEL_MIN_MS / 3 จึงชะลออย่างน้อย DECEL_MIN_MS ทุกรอบ (T = 3 x delta / v0)
-async function landOnAmount(amount) {
+// หน้าวงล้อของรางวัลที่ได้จริง: ตัวช่วยบางตัวทำให้ได้รางวัลจากกล่องอื่น (UPGRADE/WARP/MYSTERY) → สลับหน้าให้ตรง
+function prizeFaceKey(result, milestone) {
+  const h = result && result.helper_used;
+  const d = String((result && result.draws) || '');
+  if (h === 'up' && NEXT_BOX[milestone]) return NEXT_BOX[milestone];
+  if (h === 'warp') { const m = d.match(/^from (\d+)$/); if (m) return m[1]; }
+  if (h === 'mystery') { const m = d.match(/^up\|from (\d+)$/); if (m) return m[1]; }
+  return String(milestone);
+}
+function setWheelFace(key) {
+  wheelFaceKey = String(key);
+  wheelValues = shuffleSpaced(faceFor(key));
+}
+
+async function landOnAmount(amount, faceKey) {
   const v0 = wheelVelocity || WHEEL_V0;
   stopContinuousSpin();
+  if (faceKey && BOX_FACES[String(faceKey)] && String(faceKey) !== wheelFaceKey && faceFor(faceKey).includes(amount)) setWheelFace(faceKey);
 
-  let targetIndex = wheelValues.indexOf(amount);
+  const hits = wheelValues.map((v, i) => v === amount ? i : -1).filter(i => i >= 0);
+  let targetIndex = hits.length ? hits[Math.floor(Math.random() * hits.length)] : -1;   // เลขซ้ำหลายช่อง สุ่มหยุดช่องใดช่องหนึ่ง
   if (targetIndex === -1) {
     // เผื่อ backend ส่งค่านอกชุดตัวเลขล่อ (ไม่ควรเกิดตามปกติ) — สุ่มช่องแล้วสลับให้โชว์ค่าจริงตอนจะหยุด
     targetIndex = Math.floor(Math.random() * wheelValues.length);
@@ -1104,8 +1156,8 @@ async function landOnAmount(amount) {
 }
 
 // ตั๋วเฉลยรางวัล — เรียกตอนวงล้อหยุดแล้ว (celebrate=true) หรือตอนกู้คืนผลเก่าแบบเงียบๆ (celebrate=false)
-function presentTicket(milestone, amount, celebrate = true) {
-  const isJackpot = Number(amount) >= JACKPOT_AMOUNT;
+function presentTicket(milestone, amount, celebrate = true, rare = false) {
+  const isJackpot = String(milestone) === 'PAID' && Number(amount) >= JACKPOT_AMOUNT;
   ticketTier.textContent = isJackpot ? 'Jackpot' : boxNameFor(milestone);
   ticket.classList.toggle('jackpot', isJackpot);
   revealCard.dataset.jp = isJackpot ? '1' : '0';   // เปิดแสงรัศมีทองหลังตั๋วผ่าน CSS
@@ -1116,6 +1168,7 @@ function presentTicket(milestone, amount, celebrate = true) {
   if (celebrate) {
     countUp(ticketAmt, amount);
     if (isJackpot) spawnGoldShower();
+    else if (rare) { spawnConfetti(24); spawnRareShower(); }
     else spawnConfetti(16);
   } else {
     ticketAmt.textContent = amount;
@@ -1126,7 +1179,7 @@ function presentTicket(milestone, amount, celebrate = true) {
 async function playRound(milestone, requestOpen, spinText, respinToken) {
   setState('play');
   revealCard.dataset.jp = '0';
-  buildWheelValues();
+  buildWheelValues(milestone);
   ticket.classList.remove('show');
   claimBtn.classList.remove('show');
 
@@ -1152,19 +1205,22 @@ async function playRound(milestone, requestOpen, spinText, respinToken) {
   setPhase(2);
   // X2 / FLIP X2 / JACKPOT SHOT / MATCH 3: วงล้อหยุดที่ช่องเดิม (ค่าก่อนคูณอยู่ท้าย draws) แต่ตั๋วโชว์ตัวเลขหลังคูณ
   const landBase = ['x2', 'flip', 'jackshot', 'slot'].includes(result.helper_used) ? Number(String(result.draws || '').split('|').pop()) : 0;
-  await landOnAmount(landBase > 0 ? landBase : amount);
+  const faceKey = prizeFaceKey(result, milestone);
+  const baseAmt = landBase > 0 ? landBase : amount;
+  await landOnAmount(baseAmt, faceKey);
 
   await wait(500); // ให้วงล้อนิ่งสนิทและเห็นช่องที่หยุดสักครู่ แล้วขึ้นตั๋วเลย (ตัดแฟลชหน้าจอออกแล้ว)
 
   const offer = respinPre ? await withTimeout(respinPre, 1500, null) : null;   // ปกติตอบแล้วก่อนถึงตรงนี้ ไม่เสียเวลา
 
   setState('result');
-  const jackpot = amount >= JACKPOT_AMOUNT;
+  const jackpot = String(milestone) === 'PAID' && amount >= JACKPOT_AMOUNT;
+  const rare = !jackpot && faceKey !== 'PAID' && isRarePrize(faceKey, baseAmt);
   setTitle(jackpot ? 'JACKPOT! ยินดีด้วย' : 'ขอแสดงความยินดี');
   setHint(jackpot ? 'รางวัลพิเศษประจำเดือนนี้ เป็นของคุณ' : (pendingHint || 'คุณได้รับส่วนลดค่าเช่า'));
   pendingHint = null;
   applyRespinOffer(offer);          // จัดแถวปุ่มก่อน แล้วค่อยโชว์ตั๋ว+ปุ่ม พร้อมกัน
-  presentTicket(milestone, amount);
+  presentTicket(milestone, amount, true, rare);
 
   return { success: true, result };
 }
