@@ -166,6 +166,8 @@ const board       = document.getElementById('board');
 const titleText   = document.getElementById('titleText');
 const hint        = document.getElementById('hint');
 const ticket      = document.getElementById('ticket');
+const ticketFan   = document.getElementById('ticketFan');
+const ticketPick  = document.getElementById('ticketPick');
 const ticketAmt   = document.getElementById('ticketAmount');
 const ticketTier  = document.getElementById('ticketTier');
 const ticketDesc  = document.getElementById('ticketDesc');
@@ -684,20 +686,25 @@ function spawnGoldShower() {
   wave(34); setTimeout(() => wave(26), 700); setTimeout(() => wave(20), 1500);
 }
 
-// รางวัลหายากของกล่อง (2 ช่องสูงสุดที่ไม่ใช่ Jackpot): ฝนทอง 1 ระลอกเบาๆ เพิ่มจากกระดาษสี — ตั๋ว/ข้อความเหมือนเดิม
+// รางวัลหายากของกล่อง (2 ช่องสูงสุดที่ไม่ใช่ Jackpot): ฝนทอง 3 ระลอก (~5-6 วินาที) เพิ่มจากกระดาษสี — ตั๋ว/ข้อความเหมือนเดิม
 function spawnRareShower() {
   if (REDUCED_MOTION) return;
-  for (let i = 0; i < 18; i++) {
-    const p = document.createElement('div');
-    p.className = 'confetti-piece gold' + (Math.random() < 0.3 ? ' star' : '');
-    const s = 6 + Math.random() * 5;
-    p.style.width = s + 'px'; p.style.height = s + 'px';
-    p.style.left = (Math.random() * 100) + 'vw';
-    p.style.animationDuration = (2.4 + Math.random() * 1.4) + 's';
-    p.style.animationDelay = (Math.random() * 0.6) + 's';
-    confettiLayer.appendChild(p);
-    setTimeout(() => p.remove(), 5000);
-  }
+  const wave = (n) => {
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('div');
+      p.className = 'confetti-piece gold' + (Math.random() < 0.3 ? ' star' : '');
+      const s = 6 + Math.random() * 5;
+      p.style.width = s + 'px'; p.style.height = s + 'px';
+      p.style.left = (Math.random() * 100) + 'vw';
+      p.style.animationDuration = (3.2 + Math.random() * 1.6) + 's';
+      p.style.animationDelay = (Math.random() * 0.6) + 's';
+      confettiLayer.appendChild(p);
+      setTimeout(() => p.remove(), 7000);
+    }
+  };
+  // 3 ระลอก ห่างกันราว 1.2 วินาที (นานกว่ากล่องปกติ แต่สั้นกว่า Jackpot)
+  wave(18); setTimeout(() => wave(16), 1200); setTimeout(() => wave(14), 2400);
+  setTimeout(() => spawnConfetti(14), 1200);
 }
 // รางวัลหายาก = รางวัลฐาน (ก่อนคูณ) เป็น 2 ค่าสูงสุดของหน้าวงล้อที่ได้ (ไม่นับ Jackpot)
 function isRarePrize(faceKey, base) {
@@ -1155,8 +1162,74 @@ async function landOnAmount(amount, faceKey) {
   });
 }
 
+// ผลสุ่มแต่ละครั้งของตัวช่วยสุ่มหลายครั้ง (อ่านจาก result.draws) → { vals, pickIdx, match, best } หรือ null ถ้าไม่ใช่ตัวช่วยกลุ่มนี้
+// two/triple: "a,b[,c]" · comeback: "a" หรือ "a,b" (ใบสุดท้ายคือใบที่ใช้) · coin: "hit:a,b" · slot (MATCH 3): "a,b,c|ค่าที่ได้ก่อนคูณ" · mystery: "<ตัวช่วย>|<detail>"
+function parseDrawCards(result) {
+  if (!result) return null;
+  let eff = result.helper_used;
+  let d = String(result.draws || '');
+  if (eff === 'mystery') { const i = d.indexOf('|'); if (i < 0) return null; eff = d.slice(0, i); d = d.slice(i + 1); }
+  const nums = (t) => t.split(',').map(Number).filter((n) => n > 0);
+  let vals = null, match = false, best = 0;
+  if (eff === 'two' || eff === 'triple' || eff === 'comeback') vals = nums(d);
+  else if (eff === 'coin' && d.indexOf('hit:') === 0) vals = nums(d.slice(4));
+  else if (eff === 'slot') {
+    const parts = d.split('|');
+    vals = nums(parts[0]);
+    best = Number(parts[1]) || 0;
+    match = vals.length === 3 && vals[0] === vals[1] && vals[1] === vals[2];
+  }
+  if (!vals || vals.length < 2 || vals.length > 3) return null;
+  let pickIdx;
+  if (eff === 'comeback') pickIdx = vals.length - 1;
+  else if (match) pickIdx = -1;
+  else pickIdx = vals.indexOf(Math.max(...vals));
+  return { vals, pickIdx, match, best };
+}
+
+// วางตั๋วเล็กหลังตั๋วหลัก: ใบที่ไม่ได้ใช้ (หรือทั้ง 3 ใบตอน MATCH 3 ออกเหมือนกัน) — ไม่ต้องแก้ฝั่ง backend
+function setFan(milestone, cards) {
+  ticketFan.classList.remove('has', 'match');
+  ticket.classList.remove('match', 'has-pick');
+  ticketFan.textContent = '';
+  if (!cards) return;
+  const items = [];
+  cards.vals.forEach((v, i) => { if (i !== cards.pickIdx) items.push({ v, n: i + 1 }); });
+  const slots = items.length === 1 ? [[-.88, .1, -12]]
+    : items.length === 2 ? [[-.88, .1, -12], [.88, .1, 12]]
+    : [[-.88, .1, -12], [.88, .1, 12], [0, -.62, 0]];
+  const box = boxNameFor(milestone);
+  items.forEach((it, i) => {
+    const sl = slots[i];
+    const t = document.createElement('div');
+    t.className = 'fan-t';
+    t.style.setProperty('--kx', sl[0]); t.style.setProperty('--ky', sl[1]);
+    t.style.setProperty('--rot', sl[2] + 'deg'); t.style.setProperty('--i', i);
+    t.innerHTML = '<div class="ticket-paper"><div class="ticket-top"><p class="ticket-tier"><i class="ticket-dot"></i><span></span></p>'
+      + '<p class="ticket-amount"><span class="fan-amt"></span><small>฿</small></p><p class="ticket-label">ส่วนลดค่าเช่า</p></div>'
+      + '<div class="ticket-perf"></div><div class="ticket-bottom"></div></div><span class="fan-lbl"></span>';
+    t.querySelector('.ticket-tier span').textContent = box;
+    t.querySelector('.fan-amt').textContent = it.v;
+    t.querySelector('.fan-lbl').textContent = 'ครั้งที่ ' + it.n;
+    ticketFan.appendChild(t);
+  });
+  if (cards.match) {
+    const b = document.createElement('div');
+    b.className = 'fan-badge'; b.textContent = 'MATCH! ออกเหมือนกันทั้ง 3';
+    ticketFan.appendChild(b);
+    ticketFan.classList.add('match');
+    ticket.classList.add('match');
+    ticketPick.textContent = (cards.best || cards.vals[0]) + ' × 2';
+  } else {
+    ticketPick.textContent = 'เลือกใบนี้';
+  }
+  ticket.classList.add('has-pick');
+  ticketFan.classList.add('has');
+}
+
 // ตั๋วเฉลยรางวัล — เรียกตอนวงล้อหยุดแล้ว (celebrate=true) หรือตอนกู้คืนผลเก่าแบบเงียบๆ (celebrate=false)
-function presentTicket(milestone, amount, celebrate = true, rare = false) {
+function presentTicket(milestone, amount, celebrate = true, rare = false, cards = null) {
+  setFan(milestone, celebrate ? cards : null);
   const isJackpot = String(milestone) === 'PAID' && Number(amount) >= JACKPOT_AMOUNT;
   ticketTier.textContent = isJackpot ? 'Jackpot' : boxNameFor(milestone);
   ticket.classList.toggle('jackpot', isJackpot);
@@ -1220,7 +1293,7 @@ async function playRound(milestone, requestOpen, spinText, respinToken) {
   setHint(jackpot ? 'รางวัลพิเศษประจำเดือนนี้ เป็นของคุณ' : (pendingHint || 'คุณได้รับส่วนลดค่าเช่า'));
   pendingHint = null;
   applyRespinOffer(offer);          // จัดแถวปุ่มก่อน แล้วค่อยโชว์ตั๋ว+ปุ่ม พร้อมกัน
-  presentTicket(milestone, amount, true, rare);
+  presentTicket(milestone, amount, true, rare, parseDrawCards(result));
 
   return { success: true, result };
 }
