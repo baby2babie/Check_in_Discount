@@ -396,7 +396,23 @@ function hideHelperTip() {
   clearTimeout(helperTipTimer);
   helperTipEl.hidden = true;
 }
+// ปุ่มของขวัญบนแถบบน: โผล่พร้อมจุดแดงเมื่อมีคูปองตัวช่วยฟรี · กดแล้วเปิดแผ่นเลือกตัวช่วย (ใช้ข้อมูลเดียวกับปุ่มตัวช่วย)
+const giftBtn = document.getElementById('btn-gift');
+function syncGiftBtn() {
+  if (!helperData) return;                  // ยังไม่รู้ข้อมูล / กำลังเปลี่ยนกล่อง: คงสถานะเดิมไว้ ไม่กะพริบ
+  giftBtn.hidden = !hasVoucher();
+}
+giftBtn.addEventListener('click', () => {
+  if (busy) return;
+  if (helperBtn.style.display === 'none') {   // กล่อง PAID หรือกำลังหมุน: ใช้ตัวช่วยไม่ได้
+    showToast('ใช้ตัวช่วยฟรีได้ตอนเปิดกล่อง 7–28 วัน', 'success', 3000);
+    return;
+  }
+  helperBtn.click();
+});
+
 function updateHelperHints() {
+  syncGiftBtn();
   const idle = !startBtn.classList.contains('hide');
   const tk = currentToken();
   const ok = idle && !currentIsPaid() && helperData && helperData.token === tk &&

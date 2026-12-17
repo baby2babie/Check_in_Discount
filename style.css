@@ -1177,3 +1177,11 @@ html[data-fest="christmas"] .empty-card, html[data-fest="loykrathong"] .empty-ca
 .ec-node i svg, .pf-dot i svg{ width:56%; height:56%; }
 .pf-dot.next i{ color:#A87A1E; }
 .pf-dot.ready i svg{ animation:none; }
+
+/* จุดแดงแจ้งเตือนบนไอคอน (ปุ่มของขวัญ = มีคูปองตัวช่วยฟรี) */
+.icon-btn.dotted{ position:relative; }
+.icon-btn.dotted::after{
+  content:""; position:absolute; top:5px; right:5px; width:9px; height:9px; border-radius:50%;
+  background:#C8343F; box-shadow:0 0 0 1.5px rgba(255,255,255,.95);
+}
+.icon-btn[hidden]{ display:none; }
