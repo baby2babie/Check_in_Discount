@@ -684,20 +684,25 @@ function spawnGoldShower() {
   wave(34); setTimeout(() => wave(26), 700); setTimeout(() => wave(20), 1500);
 }
 
-// รางวัลหายากของกล่อง (2 ช่องสูงสุดที่ไม่ใช่ Jackpot): ฝนทอง 1 ระลอกเบาๆ เพิ่มจากกระดาษสี — ตั๋ว/ข้อความเหมือนเดิม
+// รางวัลหายากของกล่อง (2 ช่องสูงสุดที่ไม่ใช่ Jackpot): ฝนทอง 3 ระลอก (~5-6 วินาที) เพิ่มจากกระดาษสี — ตั๋ว/ข้อความเหมือนเดิม
 function spawnRareShower() {
   if (REDUCED_MOTION) return;
-  for (let i = 0; i < 18; i++) {
-    const p = document.createElement('div');
-    p.className = 'confetti-piece gold' + (Math.random() < 0.3 ? ' star' : '');
-    const s = 6 + Math.random() * 5;
-    p.style.width = s + 'px'; p.style.height = s + 'px';
-    p.style.left = (Math.random() * 100) + 'vw';
-    p.style.animationDuration = (2.4 + Math.random() * 1.4) + 's';
-    p.style.animationDelay = (Math.random() * 0.6) + 's';
-    confettiLayer.appendChild(p);
-    setTimeout(() => p.remove(), 5000);
-  }
+  const wave = (n) => {
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('div');
+      p.className = 'confetti-piece gold' + (Math.random() < 0.3 ? ' star' : '');
+      const s = 6 + Math.random() * 5;
+      p.style.width = s + 'px'; p.style.height = s + 'px';
+      p.style.left = (Math.random() * 100) + 'vw';
+      p.style.animationDuration = (3.2 + Math.random() * 1.6) + 's';
+      p.style.animationDelay = (Math.random() * 0.6) + 's';
+      confettiLayer.appendChild(p);
+      setTimeout(() => p.remove(), 7000);
+    }
+  };
+  // 3 ระลอก ห่างกันราว 1.2 วินาที (นานกว่ากล่องปกติ แต่สั้นกว่า Jackpot)
+  wave(18); setTimeout(() => wave(16), 1200); setTimeout(() => wave(14), 2400);
+  setTimeout(() => spawnConfetti(14), 1200);
 }
 // รางวัลหายาก = รางวัลฐาน (ก่อนคูณ) เป็น 2 ค่าสูงสุดของหน้าวงล้อที่ได้ (ไม่นับ Jackpot)
 function isRarePrize(faceKey, base) {
