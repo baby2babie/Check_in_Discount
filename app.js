@@ -1537,6 +1537,8 @@ async function callGASWithRetry(action, params, retries = 1, delayMs = 1200, tim
 const DATA_FETCH_TIMEOUT_MS = 10000;   // เวลารอโหลดข้อมูลต่อครั้ง (ลองใหม่อัตโนมัติ 1 รอบถ้าพลาด รวมสูงสุดราว 10+10 วินาที)
 
 async function loadLootBoxForRoom(roomNo) {
+  ibBtn.hidden = false;
+  refreshVouchers(String(roomNo).trim());      // ดึงคูปองคู่ขนานกับข้อมูลกล่อง ไม่ต้องรอกัน
   try {
     const result = await callGASWithRetry('getLootBoxDataByRoom', { roomNo }, 1, 1200, DATA_FETCH_TIMEOUT_MS);
     if (!result.success) { showError(result.message || 'ไม่สามารถโหลดข้อมูลได้ กรุณาลองใหม่อีกครั้ง', true); return; }
@@ -1581,20 +1583,37 @@ const ibBtn = document.getElementById('btn-inbox');
 function vouchersUsable(list) {
   return (Array.isArray(list) ? list : []).filter(v => v && v.helper && daysLeft(v.expires) >= 0);
 }
-async function refreshVouchers() {
-  if (!currentRoomNo) return;
+const VOU_LS = (room) => 'gacha_vou_' + room;
+let vouInflight = null;
+function loadCachedVouchers(room) {           // แสดงจุดแดงทันทีจากครั้งก่อน (วันหมดอายุกรองใหม่ทุกครั้ง)
+  try {
+    const raw = localStorage.getItem(VOU_LS(room));
+    if (raw) { ibVouchers = vouchersUsable(JSON.parse(raw)); renderVouchers(); }
+  } catch (e) {}
+}
+async function refreshVouchers(room) {
+  room = room || currentRoomNo;
+  if (!room) return;
+  if (ibVouchers === null) loadCachedVouchers(room);
   try {
     let data = null;
-    if (pfCache && pfCache.room === currentRoomNo && Date.now() - pfCache.ts < PF_CACHE_MS) data = pfCache.data;
+    if (pfCache && pfCache.room === room && Date.now() - pfCache.ts < PF_CACHE_MS) data = pfCache.data;
     else {
-      const res = await callGAS('profileInfo', { roomNo: currentRoomNo });
-      if (!res || !res.success || !res.profile) return;           // ล้มเหลว: เงียบ ไม่มีจุด
-      pfCache = { room: currentRoomNo, ts: Date.now(), data: res.profile };
+      if (!vouInflight || vouInflight.room !== room) {
+        vouInflight = { room, p: callGAS('profileInfo', { roomNo: room }) };
+      }
+      const cur = vouInflight;
+      const res = await cur.p;
+      if (vouInflight === cur) vouInflight = null;
+      if (!res || !res.success || !res.profile) return;           // ล้มเหลว: ใช้ค่าเดิม
+      pfCache = { room, ts: Date.now(), data: res.profile };
       data = res.profile;
     }
-    ibVouchers = vouchersUsable(data.vouchers);
+    const all = Array.isArray(data.vouchers) ? data.vouchers : [];
+    try { localStorage.setItem(VOU_LS(room), JSON.stringify(all.map(v => ({ helper: v.helper, source: v.source, expires: v.expires })))); } catch (e) {}
+    ibVouchers = vouchersUsable(all);
     renderVouchers();
-  } catch (e) {}
+  } catch (e) { vouInflight = null; }
 }
 function vouchersHtml(list) {
   return list.map(v => {
@@ -1989,22 +2008,14 @@ function renderHistory(history) {
     const rows = h.items.map(it => {
       const meta = getTierMeta(it.tier);
       const st = !it.opened ? 'skip' : (h.applied ? 'done' : 'wait');
-      const tab = st === 'wait' ? 'รอหักบิล'
-                : st === 'done' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>หักบิลแล้ว'
-                : 'ไม่ใช้สิทธิ์';
-      const main = it.opened
-        ? `<span class="cp-amt"><small>ส่วนลด</small>฿${Number(it.amount).toLocaleString()}</span>
-           <span class="cp-sub">หักจากบิลค่าเช่า</span>`
-        : `<span class="cp-amt is-muted">ไม่ได้ใช้สิทธิ์</span>
-           <span class="cp-sub">หมดอายุแล้ว</span>`;
+      const stTxt = st === 'wait' ? 'รอหักบิล' : st === 'done' ? '✓ หักบิลแล้ว' : 'ไม่ใช้สิทธิ์';
       return `
-        <li class="cp cp-${st}" style="--tier-color:${meta.color}">
-          <span class="cp-logo"><img src="assets/logo.png" alt="" loading="lazy"></span>
-          <span class="cp-body">
-            <span class="cp-name">${esc(meta.name)}</span>
-            ${main}
-          </span>
-          <span class="cp-tab">${tab}</span>
+        <li class="h-row ${st}" style="--tier-color:${meta.color}">
+          <span class="h-tier"><i class="h-dot"></i>
+            <span class="h-text"><span class="h-name">${esc(meta.name)}</span>
+            <span class="h-reason">${it.opened ? 'หักจากบิลค่าเช่า' : 'หมดอายุแล้ว'}</span></span></span>
+          <span class="h-right"><span class="h-amount">${it.opened ? '฿' + Number(it.amount).toLocaleString() : '—'}</span>
+            <span class="h-stat ${st}">${stTxt}</span></span>
         </li>`;
     }).join('');
 
