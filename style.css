@@ -1124,7 +1124,7 @@ html[data-fest="christmas"] .empty-card, html[data-fest="loykrathong"] .empty-ca
 /* จุดแดงแจ้งเตือนบนไอคอนข้อความ (มีสิทธิพิเศษ/คูปองตัวช่วยฟรีที่ใช้ได้) */
 .icon-btn{ position:relative; }
 .icon-btn.has-dot::after{
-  content:""; position:absolute; top:9px; right:9px; width:9px; height:9px; border-radius:50%;
+  content:""; position:absolute; top:7px; right:7px; width:9px; height:9px; border-radius:50%;
   background:#C8343F; box-shadow:0 0 0 1.5px rgba(255,255,255,.95);
 }
 .icon-btn[hidden]{ display:none; }
@@ -1148,3 +1148,7 @@ html[data-fest="christmas"] .empty-card, html[data-fest="loykrathong"] .empty-ca
 .ib-sec{ font-size:12.5px; color:var(--ink-2); margin:16px 0 0; font-weight:500; }
 .ib-sec + .ib-item{ padding-top:8px; }
 #ib-all-vou:not(:empty) + #ib-all-his{ margin-top:22px; }
+
+/* หน้าข้อความ: ความสูงเท่ากันทั้ง 3 แท็บ (ไม่หดตามเนื้อหา) */
+#history-overlay .history-panel{ height:min(84vh,640px); height:min(84dvh,640px); }
+#history-overlay .history-body{ flex:1 1 auto; min-height:0; }
