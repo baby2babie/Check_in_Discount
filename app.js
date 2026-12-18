@@ -1620,7 +1620,7 @@ function vouchersHtml(list) {
     const m = HELPER_META[v.helper], n = daysLeft(v.expires);
     return `<div class="ib-item"><span class="ib-ic"><svg aria-hidden="true"><use href="#i-gift"/></svg></span>
       <div><p class="ib-t">ตัวช่วยฟรี 1 ใบ · ${esc(pfHelperName(v.helper))}</p>
-      <p class="ib-d">ใช้ได้ตอนเปิดกล่อง 7–28 วัน</p>
+      <p class="ib-d">ใช้กับกล่องเช็คอิน</p>
       <p class="ib-m${n <= 3 ? ' soon' : ''}">หมดอายุ ${esc(thDay(v.expires))} · ${n <= 0 ? 'หมดอายุวันนี้' : 'เหลือ ' + n + ' วัน'}</p></div></div>`;
   }).join('');
 }
@@ -1645,9 +1645,9 @@ function setIbTab(t) {
   document.getElementById('history-body').scrollTop = 0;
 }
 document.querySelectorAll('.ib-tab').forEach(b => b.addEventListener('click', () => setIbTab(b.dataset.tab)));
-function setHistPane(html) {
+function setHistPane(html, allHtml) {      // allHtml = เนื้อหาแท็บ "ทั้งหมด" (ประวัติเดือนล่าสุดเท่านั้น)
   document.getElementById('ib-his').innerHTML = html;
-  document.getElementById('ib-all-his').innerHTML = html;
+  document.getElementById('ib-all-his').innerHTML = allHtml === undefined ? html : allHtml;
 }
 
 const TH_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
@@ -2001,7 +2001,7 @@ function renderHistory(history) {
     return;
   }
 
-  setHistPane(history.map(h => {
+  const parts = history.map(h => {
     const total     = h.items.reduce((s, it) => s + (it.opened ? Number(it.amount) : 0), 0);
     const hasOpened = h.items.some(it => it.opened);
 
@@ -2037,7 +2037,8 @@ function renderHistory(history) {
         <ul class="h-list">${rows}</ul>
         ${totalHtml}
       </section>`;
-  }).join(''));
+  });
+  setHistPane(parts.join(''), parts[0]);
 }
 
 // ============================================================
