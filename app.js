@@ -801,6 +801,7 @@ bgm.muted = !musicOn;
 
 function setMusicBtnUI() {
   btnMusic.setAttribute('aria-pressed', String(musicOn));
+  btnMusic.setAttribute('aria-checked', String(musicOn));
 }
 setMusicBtnUI();
 
@@ -1419,12 +1420,12 @@ async function startRound() {
         showQuickTicket(milestone, matchedItem.amount);
       } else {
         showToast('สิทธิ์นี้ถูกใช้เรียบร้อยแล้ว กำลังเปิดประวัติให้ดูผล', 'success', 6000);
-        openHistoryOverlay();
+        openHistoryOverlay('his');
         updateStartState();
       }
     } catch (e) {
       showToast('สิทธิ์นี้ถูกใช้เรียบร้อยแล้ว กำลังเปิดประวัติให้ดูผล', 'success', 6000);
-      openHistoryOverlay();
+      openHistoryOverlay('his');
       updateStartState();
     }
   } else if (!loadFailed) {
@@ -1570,7 +1571,64 @@ async function loadLootBoxByUserId(userId) {
 //  HISTORY BUTTON + SHEET
 // ============================================================
 function showHistoryButton() {
-  document.getElementById('btn-history').classList.add('show');
+  document.getElementById('btn-inbox').hidden = false;
+  refreshVouchers();
+}
+
+// ── หน้า "ข้อความ": ทั้งหมด / สิทธิพิเศษ / ประวัติ — สิทธิพิเศษ = คูปองตัวช่วยฟรีที่ใช้ได้ (ดึงจาก profileInfo ไม่ต้องมีกล่อง)
+let ibVouchers = null, ibHistory = null, ibTab = 'all';
+const ibBtn = document.getElementById('btn-inbox');
+function vouchersUsable(list) {
+  return (Array.isArray(list) ? list : []).filter(v => v && v.helper && daysLeft(v.expires) >= 0);
+}
+async function refreshVouchers() {
+  if (!currentRoomNo) return;
+  try {
+    let data = null;
+    if (pfCache && pfCache.room === currentRoomNo && Date.now() - pfCache.ts < PF_CACHE_MS) data = pfCache.data;
+    else {
+      const res = await callGAS('profileInfo', { roomNo: currentRoomNo });
+      if (!res || !res.success || !res.profile) return;           // ล้มเหลว: เงียบ ไม่มีจุด
+      pfCache = { room: currentRoomNo, ts: Date.now(), data: res.profile };
+      data = res.profile;
+    }
+    ibVouchers = vouchersUsable(data.vouchers);
+    renderVouchers();
+  } catch (e) {}
+}
+function vouchersHtml(list) {
+  return list.map(v => {
+    const m = HELPER_META[v.helper], n = daysLeft(v.expires);
+    return `<div class="ib-item"><span class="ib-ic"><svg aria-hidden="true"><use href="#i-gift"/></svg></span>
+      <div><p class="ib-t">ตัวช่วยฟรี 1 ใบ · ${esc(pfHelperName(v.helper))}</p>
+      <p class="ib-d">ใช้ได้ตอนเปิดกล่อง 7–28 วัน</p>
+      <p class="ib-m${n <= 3 ? ' soon' : ''}">หมดอายุ ${esc(thDay(v.expires))} · ${n <= 0 ? 'หมดอายุวันนี้' : 'เหลือ ' + n + ' วัน'}</p></div></div>`;
+  }).join('');
+}
+function renderVouchers() {
+  const list = ibVouchers || [];
+  ibBtn.classList.toggle('has-dot', list.length > 0);
+  document.getElementById('ibTabVou').classList.toggle('dot', list.length > 0);
+  const html = list.length ? vouchersHtml(list) : '';
+  document.getElementById('ib-all-vou').innerHTML = html ? '<p class="ib-sec">สิทธิพิเศษ</p>' + html : '';
+  document.getElementById('ib-vou').innerHTML = html || `<div class="h-empty">
+      <p class="h-empty-title">ยังไม่มีสิทธิพิเศษตอนนี้</p>
+      <p>ตัวช่วยฟรีได้จากห้องโชคดีของวัน หรือการจ่ายบิลตรงเวลา</p></div>`;
+}
+function setIbTab(t) {
+  ibTab = t;
+  document.querySelectorAll('.ib-tab').forEach(b => {
+    const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  document.getElementById('ib-all').hidden = t !== 'all';
+  document.getElementById('ib-vou').hidden = t !== 'vou';
+  document.getElementById('ib-his').hidden = t !== 'his';
+  document.getElementById('history-body').scrollTop = 0;
+}
+document.querySelectorAll('.ib-tab').forEach(b => b.addEventListener('click', () => setIbTab(b.dataset.tab)));
+function setHistPane(html) {
+  document.getElementById('ib-his').innerHTML = html;
+  document.getElementById('ib-all-his').innerHTML = html;
 }
 
 const TH_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน',
@@ -1601,21 +1659,24 @@ function getTierMeta(tierRaw) {
   };
   hb.addEventListener('scroll', update, { passive: true });
   window.addEventListener('resize', update);
-  new MutationObserver(() => requestAnimationFrame(update)).observe(hb, { childList: true });
+  new MutationObserver(() => requestAnimationFrame(update)).observe(hb, { childList: true, subtree: true });
   if (window.ResizeObserver) new ResizeObserver(update).observe(hb);
 })();
 
 let historyLastFocus = null;
 
-function openHistoryOverlay() {
+function openHistoryOverlay(tab) {
   const overlay = document.getElementById('history-overlay');
   if (overlay.classList.contains('active')) return;
   historyLastFocus = document.activeElement;
   overlay.classList.add('active');
   document.body.classList.add('lock');
   revealCard.inert = true;
+  setIbTab(tab === 'his' || tab === 'vou' ? tab : 'all');
+  renderVouchers();
   document.getElementById('history-close').focus();
   loadHistory();
+  pfCache = null; refreshVouchers();
 }
 function closeHistoryOverlay() {
   document.getElementById('history-overlay').classList.remove('active');
@@ -1833,7 +1894,7 @@ function renderProfile(d) {
     ${lines.length ? `<ul class="pf-help">${lines.join('')}</ul>` : '<p class="pf-empty">ยังไม่ได้เปิดกล่องรอบนี้</p>'}
     <p class="pf-note">แต้มเช็คอินที่ไม่ได้ใช้ยังเป็นส่วนลดบิลตามปกติ กล่องที่ไม่ได้เปิดจะหมดอายุเมื่อตัดบิล</p>
     <div class="pf-actions"><button type="button" class="btn ghost" id="pfHistory">ดูประวัติการลุ้น</button></div>`;
-  document.getElementById('pfHistory').addEventListener('click', () => { closeProfile(); openHistoryOverlay(); });
+  document.getElementById('pfHistory').addEventListener('click', () => { closeProfile(); openHistoryOverlay('his'); });
 }
 async function loadProfile() {
   if (pfCache && pfCache.room === currentRoomNo && Date.now() - pfCache.ts < PF_CACHE_MS) { renderProfile(pfCache.data); return; }
@@ -1883,10 +1944,8 @@ function historyMessage(title, sub, withRetry) {
 function historyCacheKey() { return 'gacha_hist_' + currentRoomNo; }
 
 async function loadHistory() {
-  const body = document.getElementById('history-body');
-
   if (!currentRoomNo) {
-    body.innerHTML = historyMessage('ไม่พบข้อมูลห้อง', '', false);
+    setHistPane(historyMessage('ไม่พบข้อมูลห้อง', '', false));
     return;
   }
 
@@ -1900,32 +1959,30 @@ async function loadHistory() {
     }
   } catch (e) {}
   if (!shownFromCache) {
-    body.innerHTML = '<div class="h-skel" aria-label="กำลังโหลด"><i></i><i></i><i></i><i></i></div>';
+    setHistPane('<div class="h-skel" aria-label="กำลังโหลด"><i></i><i></i><i></i><i></i></div>');
   }
 
   try {
     const result = await callGASWithRetry('getLootHistory', { roomNo: currentRoomNo }, 1, 1200, 15000);
     if (!result.success) {
-      if (!shownFromCache) body.innerHTML = historyMessage('ไม่สามารถโหลดประวัติได้', result.message || '', true);
+      if (!shownFromCache) setHistPane(historyMessage('ไม่สามารถโหลดประวัติได้', result.message || '', true));
       return;
     }
     const history = result.history || [];
     renderHistory(history);
     try { sessionStorage.setItem(historyCacheKey(), JSON.stringify({ history, ts: Date.now() })); } catch (e) {}
   } catch (e) {
-    if (!shownFromCache) body.innerHTML = historyMessage('ไม่สามารถโหลดประวัติได้', 'กรุณาลองใหม่อีกครั้ง', true);
+    if (!shownFromCache) setHistPane(historyMessage('ไม่สามารถโหลดประวัติได้', 'กรุณาลองใหม่อีกครั้ง', true));
   }
 }
 
 function renderHistory(history) {
-  const body = document.getElementById('history-body');
-
   if (!history.length) {
-    body.innerHTML = historyMessage('ยังไม่มีประวัติ', 'ผลที่ได้รับจะแสดงที่นี่', false);
+    setHistPane(historyMessage('ยังไม่มีประวัติ', 'ผลที่ได้รับจะแสดงที่นี่', false));
     return;
   }
 
-  body.innerHTML = history.map(h => {
+  setHistPane(history.map(h => {
     const total     = h.items.reduce((s, it) => s + (it.opened ? Number(it.amount) : 0), 0);
     const hasOpened = h.items.some(it => it.opened);
 
@@ -1969,7 +2026,7 @@ function renderHistory(history) {
         <ul class="h-list">${rows}</ul>
         ${totalHtml}
       </section>`;
-  }).join('');
+  }).join(''));
 }
 
 // ============================================================
@@ -2030,7 +2087,7 @@ async function init() {
   await bootLoad();
 
   if (params.get('view') === 'history' && currentRoomNo) {
-    openHistoryOverlay();
+    openHistoryOverlay('his');
   } else if (params.get('profile') === '1' && currentRoomNo) {
     openProfile();
   }

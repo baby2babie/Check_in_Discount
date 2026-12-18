@@ -113,15 +113,20 @@ body.lock{ overflow:hidden; }
 
 /* ── ปุ่มเพลงพื้นหลัง ── */
 .topbar-actions{ display:flex; align-items:center; gap:2px; flex:none; }
-#btn-music .icon-music-off{ display:block; }
-#btn-music .icon-music-on{ display:none; }
-#btn-music[aria-pressed="true"]{ color:var(--tier-ink); position:relative; }
-#btn-music[aria-pressed="true"] .icon-music-on{ display:block; }
-#btn-music[aria-pressed="true"] .icon-music-off{ display:none; }
-#btn-music[aria-pressed="true"]::after{
-  content:""; position:absolute; top:9px; right:9px; width:6px; height:6px; border-radius:50%;
-  background:var(--tier); box-shadow:0 0 0 2px var(--paper);
+.icon-btn .ib-chev{ margin-left:1px; opacity:.7; }
+#btn-inbox{ width:auto; min-width:44px; padding:0 8px; display:inline-flex; align-items:center; justify-content:center; gap:1px; }
+#btn-inbox.has-dot::after{ top:6px; right:auto; left:26px; }
+.history-header{ gap:4px; }
+.history-header .history-title{ margin-right:auto; }
+.ib-switch{
+  display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 8px; border:0; background:none;
+  font:inherit; font-size:13px; color:var(--ink-2); cursor:pointer;
 }
+.ib-sw-track{ position:relative; width:40px; height:24px; border-radius:999px; background:#C9C2BF; transition:background .2s; flex:none; }
+.ib-sw-track i{ position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.28); transition:transform .2s var(--ease); }
+.ib-switch[aria-pressed="true"] .ib-sw-track{ background:var(--tier); }
+.ib-switch[aria-pressed="true"] .ib-sw-track i{ transform:translateX(16px); }
+.ib-switch[aria-pressed="true"]{ color:var(--ink); }
 
 /* ── status: หัวเรื่องบรรทัดเดียว + คำอธิบาย ── */
 .status{ margin-top:14px; }
@@ -1127,7 +1132,6 @@ html[data-fest="christmas"] .btn.ghost.respin{ --rs-fg:#FFE9A8; --rs-bd:#F2C14E;
 .pf-vou-soon{ color:#B45309; font-weight:700; }
 
 /* ลำโพงตอนเปิดเพลง: สีเข้มของระดับสมาชิกจมหายบนพื้นธีมเทศกาลสีเข้ม → ใช้สีสว่างแทน */
-html[data-fest="loykrathong"] #btn-music[aria-pressed="true"], html[data-fest="christmas"] #btn-music[aria-pressed="true"]{ color:#FFF3C9; }
 
 /* ============================================================
    EMPTY CARD — ไม่มีกล่องให้กด: ข้อมูลความคืบหน้าลอยทับวงล้อที่จาง 20% (ไม่มีพื้นการ์ด)
@@ -1177,3 +1181,31 @@ html[data-fest="christmas"] .empty-card, html[data-fest="loykrathong"] .empty-ca
 .ec-node i svg, .pf-dot i svg{ width:56%; height:56%; }
 .pf-dot.next i{ color:#A87A1E; }
 .pf-dot.ready i svg{ animation:none; }
+
+/* จุดแดงแจ้งเตือนบนไอคอนข้อความ (มีสิทธิพิเศษ/คูปองตัวช่วยฟรีที่ใช้ได้) */
+.icon-btn{ position:relative; }
+.icon-btn.has-dot::after{
+  content:""; position:absolute; top:5px; right:5px; width:9px; height:9px; border-radius:50%;
+  background:#C8343F; box-shadow:0 0 0 1.5px rgba(255,255,255,.95);
+}
+.icon-btn[hidden]{ display:none; }
+
+/* หน้าข้อความ: แท็บ + รายการสิทธิพิเศษ */
+.ib-tabs{ display:flex; gap:4px; margin:6px 24px 0; padding:4px; background:var(--page); border-radius:999px; flex:none; }
+.ib-tab{
+  flex:1; position:relative; min-height:40px; padding:0 8px; border:0; border-radius:999px; background:none;
+  font:inherit; font-size:14px; color:var(--ink-2); cursor:pointer; white-space:nowrap;
+}
+.ib-tab.on{ background:#fff; color:var(--red-deep); font-weight:600; box-shadow:0 1px 4px rgba(28,35,32,.14); }
+.ib-tab.dot::after{ content:""; position:absolute; top:7px; right:10px; width:7px; height:7px; border-radius:50%; background:#C8343F; }
+.ib-item{ display:flex; gap:12px; padding:14px 0; border-bottom:1px solid var(--line); }
+.ib-ic{ flex:none; width:40px; height:40px; border-radius:50%; display:grid; place-items:center;
+  background:color-mix(in srgb,var(--gold) 28%,#fff); color:var(--red-deep); }
+.ib-ic svg{ width:20px; height:20px; }
+.ib-t{ font-size:15px; font-weight:600; margin:0 0 2px; }
+.ib-d{ font-size:13px; color:var(--ink-2); margin:0; line-height:1.45; }
+.ib-m{ font-size:12px; color:var(--ink-2); margin:4px 0 0; }
+.ib-m.soon{ color:#C8343F; font-weight:600; }
+.ib-sec{ font-size:12.5px; color:var(--ink-2); margin:16px 0 0; font-weight:500; }
+.ib-sec + .ib-item{ padding-top:8px; }
+#ib-all-vou:not(:empty) + #ib-all-his{ margin-top:22px; }
