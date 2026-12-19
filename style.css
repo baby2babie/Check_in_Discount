@@ -1152,3 +1152,5 @@ html[data-fest="christmas"] .empty-card, html[data-fest="loykrathong"] .empty-ca
 /* หน้าข้อความ: ความสูงเท่ากันทั้ง 3 แท็บ (ไม่หดตามเนื้อหา) */
 #history-overlay .history-panel{ height:min(84vh,640px); height:min(84dvh,640px); }
 #history-overlay .history-body{ flex:1 1 auto; min-height:0; }
+
+#btn-inbox{ width:48px; height:48px; }
